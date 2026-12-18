@@ -75,6 +75,7 @@ public:
     
     void flush() override
     {
+		// must call clear and not flush to avoid blocking on ESP32
         _client.clear();
     }
 

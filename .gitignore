@@ -341,3 +341,4 @@ StaticElectrics/__vm/
 /PowerControlHubApp/pch-release-key.keystore
 /directory.props.build
 /BuildPlayStoreApp.txt
+/BuildPlayStoreApp.cmd

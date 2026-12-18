@@ -84,7 +84,7 @@ public:
      * @brief Allocate and initialise sensors described by @p sensorsConfig.
      *
      * Only entries with `enabled == true` are instantiated.  Entries whose
-     * `sensorType` is not recognised are silently skipped — a warning is raised
+     * `sensorType` is not recognised are skipped — a warning is raised
      * if a WarningManager is available in @p ctx.
      *
      * @param sensorsConfig  Persistent config read from EEPROM.

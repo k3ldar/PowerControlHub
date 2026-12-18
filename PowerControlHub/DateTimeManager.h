@@ -233,5 +233,20 @@ private:
      */
     static void unixToDateTime(uint64_t unixTime, uint16_t& year, uint8_t& month, uint8_t& day,
         uint8_t& hour, uint8_t& minute, uint8_t& second);
+
+    /**
+     * @brief Determine whether the given year is a leap year.
+     * @param year Year to test
+     * @return true when year has 366 days
+     */
+    static bool isLeapYear(uint16_t year);
+
+    /**
+     * @brief Get the number of days in a given month of a given year.
+     * @param year Year (used for February leap-day handling)
+     * @param month Month (1-12)
+     * @return Days in the month (28-31), or 0 when month is out of range
+     */
+    static uint8_t daysInMonth(uint16_t year, uint8_t month);
 };
 

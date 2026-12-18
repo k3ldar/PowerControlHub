@@ -1,11 +1,14 @@
-using Microsoft.Extensions.Logging;
-using PowerControlHubApp.Messages;
-using PowerControlHubApp.Models;
-using PowerControlHubApp.Models.Json;
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
+
+using Microsoft.Extensions.Logging;
+
+using PowerControlHubApp.Messages;
+using PowerControlHubApp.Models;
+using PowerControlHubApp.Models.Json;
+
 using static PowerControlHubApp.Internal.Constants;
 using static PowerControlHubApp.Resources.Localization.AppResources;
 
@@ -161,6 +164,17 @@ namespace PowerControlHubApp.Services
                     catch
                     {
                     }
+
+                    try
+                    {
+                        await socket.ConnectAsync(context.DnsEndPoint, ct);
+                    }
+                    catch
+                    {
+                        socket.Dispose();
+                        throw;
+                    }
+
                     await socket.ConnectAsync(context.DnsEndPoint, ct);
                     return new NetworkStream(socket, ownsSocket: true);
                 }
@@ -731,14 +745,19 @@ namespace PowerControlHubApp.Services
 
         public async Task<AuthConfigModel> GetAuthConfigAsync(CancellationToken ct = default)
         {
+            return await TryGetAuthConfigAsync(ct) ?? new AuthConfigModel();
+        }
+
+        private async Task<AuthConfigModel?> TryGetAuthConfigAsync(CancellationToken ct)
+        {
             try
             {
                 string json = await _client.GetStringAsync(RouteConfigAuth, ct);
-                return JsonSerializer.Deserialize<AuthConfigModel>(json, JsonOptions) ?? new AuthConfigModel();
+                return JsonSerializer.Deserialize<AuthConfigModel>(json, JsonOptions);
             }
             catch
             {
-                return new AuthConfigModel();
+                return null;
             }
         }
 
@@ -911,16 +930,16 @@ namespace PowerControlHubApp.Services
 
         private async Task SyncAuthHandlerFromDeviceAsync(CancellationToken ct)
         {
-            try
-            {
-                AuthConfigModel config = await GetAuthConfigAsync(ct);
-                _authHandler.Configure(config.ApiKey, config.HmacKey);
-                _messageBus.Publish(new AuthConfigChanged(config));
-            }
-            catch
+            AuthConfigModel? config = await TryGetAuthConfigAsync(ct);
+
+            if (config is null)
             {
                 // best-effort sync; if the GET fails the handler keeps its previous state
+                return;
             }
+
+            _authHandler.Configure(config.ApiKey, config.HmacKey);
+            _messageBus.Publish(new AuthConfigChanged(config));
         }
 
         private async Task<int?> GetConfigIntAsync(string route, CancellationToken ct)

@@ -18,6 +18,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <type_traits>
 
 template<typename T>
 struct QItem
@@ -41,7 +42,11 @@ private:
     T _defaultValue;
     
 public:
-    Queue(uint8_t capacity, T defaultValue = T());
+	Queue(uint8_t capacity, T defaultValue = T());
+	~Queue();
+	Queue(const Queue&) = delete;
+	Queue& operator=(const Queue&) = delete;
+
 	bool isFull() const;
 	bool isEmpty() const;
 	void enqueue(T item);
@@ -55,9 +60,23 @@ Queue<T>::Queue(uint8_t capacity, T defaultValue)
 {
 	_front = nullptr;
 	_rear = nullptr;
-    _capacity = capacity;
+	_capacity = capacity;
 	_size = 0;
 	_defaultValue = defaultValue;
+}
+
+template<typename T>
+Queue<T>::~Queue()
+{
+	while (_front != nullptr)
+	{
+		QItem<T>* temp = _front;
+		_front = _front->next;
+		delete temp;
+	}
+
+	_rear = nullptr;
+	_size = 0;
 }
 
 template<typename T>
@@ -115,19 +134,29 @@ T Queue<T>::dequeue()
 template<typename T>
 T Queue<T>::average() const
 {
-    if (isEmpty() || _front == nullptr)
+	if (isEmpty() || _front == nullptr)
 	{
-        return _defaultValue;
+		return _defaultValue;
 	}
-        
-    T sum = T(); // Zero-initialized
+
+	using SumType = typename std::conditional<
+		std::is_floating_point<T>::value,
+		long double,
+		typename std::conditional<
+			std::is_signed<T>::value,
+			long long,
+			unsigned long long
+		>::type
+	>::type;
+
+	SumType sum = 0;
 	QItem<T>* temp = _front;
-	
+
 	while (temp != nullptr)
 	{
 		sum += temp->data;
 		temp = temp->next;
 	}
-	
-    return (sum / _size);
+
+	return static_cast<T>(sum / _size);
 }

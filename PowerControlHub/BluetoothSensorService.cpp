@@ -23,10 +23,6 @@
 
 #if defined(BLUETOOTH_SUPPORT)
 
-#include "Local.h"
-
-#if defined(BLUETOOTH_SUPPORT)
-
 #include "BluetoothSensorService.h"
 #include "SystemFunctions.h"
 #include "SystemCpuMonitor.h"
@@ -217,8 +213,6 @@ void BluetoothSensorService::updateWaterPumpActive()
 		_charWaterPumpActive->writeValue((uint8_t)(isActive ? 1 : 0));
 	}
 }
-
-#endif
 
 #endif
 

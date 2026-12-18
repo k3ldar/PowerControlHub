@@ -42,12 +42,14 @@ PageVhfDistress::PageVhfDistress(Stream* serialPort,
 {
     if (messageBus)
     {
-        messageBus->subscribe<GpsLocationUpdated>([this](double lat, double lon) {
-            _lastLatitude = lat;
-            _lastLongitude = lon;
-            if (isActive())
-                updateDisplay();
-        });
+        messageBus->subscribe<GpsLocationUpdated>([this](double lat, double lon)
+            {
+                _lastLatitude = lat;
+                _lastLongitude = lon;
+
+                if (isActive())
+                    updateDisplay();
+            });
     }
 }
 

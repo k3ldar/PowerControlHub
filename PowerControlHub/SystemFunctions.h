@@ -146,12 +146,29 @@ public:
     {
         static_assert(std::is_unsigned<T>::value, "parseUnsigned requires an unsigned type");
 
-        if (!s || *s == '\0' || *s == '-')
+        if (!s)
             return false;
+
+        while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\v' || *s == '\f' || *s == '\r')
+            ++s;
+
+        if (*s == '\0' || *s == '-')
+            return false;
+
+        int base = 10;
+
+        if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X'))
+        {
+            base = 16;
+            s += 2;
+
+            if (*s == '\0')
+                return false;
+        }
 
         char* end = nullptr;
         errno = 0;
-        unsigned long v = strtoul(s, &end, 0);
+        unsigned long v = strtoul(s, &end, base);
 
         if (end == s || *end != '\0' || errno == ERANGE)
             return false;
@@ -189,8 +206,10 @@ public:
         if (end == s || *end != '\0' || errno == ERANGE)
             return false;
 
-        if (v < static_cast<long>(std::numeric_limits<T>::min()) ||
-            v > static_cast<long>(std::numeric_limits<T>::max()))
+        const long long widened = static_cast<long long>(v);
+
+        if (widened < static_cast<long long>(std::numeric_limits<T>::min()) ||
+            widened > static_cast<long long>(std::numeric_limits<T>::max()))
             return false;
 
         out = static_cast<T>(v);

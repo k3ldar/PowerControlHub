@@ -42,7 +42,11 @@ public:
         IPAddress subnet) override
     {
         WiFi.mode(WIFI_AP);
-        WiFi.softAPConfig(ip, ip, subnet);
+
+		if (!WiFi.softAPConfig(ip, ip, subnet))
+		{
+			return false;
+		}
 
         if (password && strlen(password) > 0)
         {

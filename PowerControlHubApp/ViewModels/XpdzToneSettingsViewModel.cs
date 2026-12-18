@@ -1,6 +1,8 @@
+using System.Windows.Input;
+
 using PowerControlHubApp.Models.Json;
 using PowerControlHubApp.Services;
-using System.Windows.Input;
+
 using static PowerControlHubApp.Internal.Constants;
 using static PowerControlHubApp.Resources.Localization.AppResources;
 
@@ -108,10 +110,14 @@ public sealed class XpdzToneSettingsViewModel : BaseViewModel
         {
             bool pinFailed = false;
 
-            if (int.TryParse(Pin, out int pin))
+            if (Int32.TryParse(Pin, out int pin))
             {
                 bool ok = await Service.SetXpdzTonePinAsync(pin);
                 pinFailed = !ok;
+            }
+            else
+            {
+                pinFailed = true;
             }
 
             await Service.SaveSettingsAsync();

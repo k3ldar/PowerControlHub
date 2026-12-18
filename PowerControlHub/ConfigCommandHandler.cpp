@@ -329,10 +329,17 @@ bool ConfigCommandHandler::handleCommand(SerialCommandManager* sender, const cha
 		// Expect "MAP <button>=<relay>" where button 0..3, relay 0..7 (or 255 to unmap)
 		if (paramCount >= 1)
 		{
-			uint8_t button = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-			uint8_t relay = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
-
-			result = _configController->mapHomeButton(button, relay);
+			uint8_t button;
+			uint8_t relay;
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, button) ||
+				!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, relay))
+			{
+				result = ConfigResult::InvalidParameter;
+			}
+			else
+			{
+				result = _configController->mapHomeButton(button, relay);
+			}
 		}
 		else
 		{
@@ -401,8 +408,15 @@ bool ConfigCommandHandler::handleCommand(SerialCommandManager* sender, const cha
 		// Expect "C7:type=<value>" where value is 0..3
 		if (paramCount >= 1)
 		{
-			uint8_t type = atoi(params[0].value);
-			result = _configController->setLocationType(type);
+			uint8_t type;
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, type))
+			{
+				result = ConfigResult::InvalidParameter;
+			}
+			else
+			{
+				result = _configController->setLocationType(type);
+			}
 		}
 		else
 		{
@@ -443,8 +457,15 @@ bool ConfigCommandHandler::handleCommand(SerialCommandManager* sender, const cha
 	{
 		if (paramCount == 1)
 		{
-			uint16_t soundStartDelay = atoi(params[0].value);
-			result = _configController->setsoundDelayStart(soundStartDelay);
+			uint16_t soundStartDelay;
+			if (!SystemFunctions::parseUnsigned<uint16_t>(params[0].value, soundStartDelay))
+			{
+				result = ConfigResult::InvalidParameter;
+			}
+			else
+			{
+				result = _configController->setsoundDelayStart(soundStartDelay);
+			}
 		}
 		else
 		{
@@ -482,8 +503,16 @@ bool ConfigCommandHandler::handleCommand(SerialCommandManager* sender, const cha
 		// Expect "C12:v=<0|1>"
 		if (paramCount >= 1)
 		{
-			WifiMode mode = static_cast<WifiMode>(atoi(params[0].value));
-			result = _configController->setWifiAccessMode(mode);
+			uint8_t modeValue;
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, modeValue))
+			{
+				result = ConfigResult::InvalidParameter;
+			}
+			else
+			{
+				WifiMode mode = static_cast<WifiMode>(modeValue);
+				result = _configController->setWifiAccessMode(mode);
+			}
 		}
 		else
 		{
@@ -519,8 +548,15 @@ bool ConfigCommandHandler::handleCommand(SerialCommandManager* sender, const cha
 		// Expect "C15:v=<value>"
 		if (paramCount >= 1)
 		{
-			uint16_t port = static_cast<uint16_t>(atoi(params[0].value));
-			result = _configController->setWifiPort(port);
+			uint16_t port;
+			if (!SystemFunctions::parseUnsigned<uint16_t>(params[0].value, port))
+			{
+				result = ConfigResult::InvalidParameter;
+			}
+			else
+			{
+				result = _configController->setWifiPort(port);
+			}
 		}
 		else
 		{
@@ -659,8 +695,15 @@ bool ConfigCommandHandler::handleCommand(SerialCommandManager* sender, const cha
 		// Format: C20:v=-5 or C20:v=8
 		if (paramCount >= 1)
 		{
-			int8_t offset = static_cast<int8_t>(atoi(params[0].value));
-			result = _configController->setTimezoneOffset(offset);
+			int8_t offset;
+			if (!SystemFunctions::parseSigned<int8_t>(params[0].value, offset))
+			{
+				result = ConfigResult::InvalidParameter;
+			}
+			else
+			{
+				result = _configController->setTimezoneOffset(offset);
+			}
 		}
 		else
 		{
@@ -877,8 +920,15 @@ bool ConfigCommandHandler::handleCommand(SerialCommandManager* sender, const cha
 #if defined(SD_CARD_SUPPORT)
 		if (paramCount >= 1)
 		{
-			uint8_t speedMhz = static_cast<uint8_t>(atoi(params[0].value));
-			result = _configController->setSdCardInitializeSpeed(speedMhz);
+			uint8_t speedMhz;
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, speedMhz))
+			{
+				result = ConfigResult::InvalidParameter;
+			}
+			else
+			{
+				result = _configController->setSdCardInitializeSpeed(speedMhz);
+			}
 		}
 		else
 		{
@@ -894,15 +944,22 @@ bool ConfigCommandHandler::handleCommand(SerialCommandManager* sender, const cha
 #if defined(SD_CARD_SUPPORT)
 		if (paramCount >= 1)
 		{
-			uint8_t csPin = static_cast<uint8_t>(atoi(params[0].value));
-			result = _configController->setSdCardCsPin(csPin);
-
-			if (result == ConfigResult::InvalidPin)
+			uint8_t csPin;
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, csPin))
 			{
-				char dbg[40];
-				snprintf(dbg, sizeof(dbg), "SD CS pin %u blocked: %s", csPin,
-					reinterpret_cast<const char*>(PinGuard::reasonString(PinGuard::validate(csPin, PinUse::SpiCs))));
-				sender->sendDebug(dbg, "C32");
+				result = ConfigResult::InvalidParameter;
+			}
+			else
+			{
+				result = _configController->setSdCardCsPin(csPin);
+
+				if (result == ConfigResult::InvalidPin)
+				{
+					char dbg[40];
+					snprintf(dbg, sizeof(dbg), "SD CS pin %u blocked: %s", csPin,
+						reinterpret_cast<const char*>(PinGuard::reasonString(PinGuard::validate(csPin, PinUse::SpiCs))));
+					sender->sendDebug(dbg, "C32");
+				}
 			}
 		}
 		else
@@ -918,8 +975,15 @@ bool ConfigCommandHandler::handleCommand(SerialCommandManager* sender, const cha
 	{
 		if (paramCount == 1)
 		{
-			uint16_t threshold = static_cast<uint16_t>(atoi(params[0].value));
-			result = _configController->setLightSensorThreshold(threshold);
+			uint16_t threshold;
+			if (!SystemFunctions::parseUnsigned<uint16_t>(params[0].value, threshold))
+			{
+				result = ConfigResult::InvalidParameter;
+			}
+			else
+			{
+				result = _configController->setLightSensorThreshold(threshold);
+			}
 		}
 		else
 		{

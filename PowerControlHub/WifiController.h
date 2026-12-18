@@ -39,10 +39,10 @@ private:
     WifiServer* _wifiServer;
     bool _enabled;
     INetworkCommandHandler** _handlerObjects;
-    uint8_t _handlerCount = 0;
+    size_t _handlerCount = 0;
     uint16_t _port = 80;
     NetworkJsonVisitor** _jsonVisitors;
-    uint8_t _jsonVisitorCount;
+    size_t _jsonVisitorCount = 0;
     uint64_t _lastUpdateTime;
 
     bool isConfigValid(const Config* cfg) const
@@ -137,6 +137,9 @@ public:
     ~WifiController()
     {
         disable();
+        delete[] _handlerObjects;
+		_handlerObjects = nullptr;
+        _handlerCount = 0;
     }
 
     bool setEnabled(bool enable) override
@@ -176,6 +179,14 @@ public:
             disable();
             return;
         }
+
+		if (_wifiServer && _port != cfg->network.port)
+		{
+			// Port changed, need to restart server
+			disable();
+		}
+
+        _port = cfg->network.port;
 
         if (enableInternal())
         {

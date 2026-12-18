@@ -1,0 +1,11 @@
+<Project>
+<PropertyGroup Condition="'$(Configuration)'=='Release' AND '$(TargetFramework)'=='net10.0-android'">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>C:\GitProjects\PowerControlHub\PowerControlHubApp\pch-release-key.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>pch-key-alias</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>PC927hbRhnB</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>PC927hbRhnB</AndroidSigningKeyPass>
+</PropertyGroup>
+
+
+</Project>

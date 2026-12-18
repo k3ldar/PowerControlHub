@@ -93,13 +93,13 @@ bool AckCommandHandler::handleCommand(SerialCommandManager* sender, const char* 
 	{
 		if (paramCount >= 2)
 		{
-			if (!SystemFunctions::isAllDigits(params[1].key) || !SystemFunctions::isAllDigits(params[1].value))
+			uint8_t relayIndex;
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[1].key, relayIndex) || !SystemFunctions::isAllDigits(params[1].value))
 			{
 				sendDebugMessage(F("Invalid R2 Ack response"), F("AckCommandHandler"));
 				return true;
 			}
 
-            uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[1].key, nullptr, 0));
 			if (relayIndex < ConfigRelayCount)
 			{
 				uint8_t changedMask = 1 << relayIndex;
@@ -115,9 +115,9 @@ bool AckCommandHandler::handleCommand(SerialCommandManager* sender, const char* 
 	}
 	else if (strcmp(params[0].key, RelayStatusGet) == 0 && strcmp(params[0].value, AckSuccess) == 0)
 	{
-		if (paramCount >= 2)
+		uint8_t relayIndex;
+		if (paramCount >= 2 && SystemFunctions::parseUnsigned<uint8_t>(params[1].key, relayIndex))
 		{
-            uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[1].key, nullptr, 0));
 			if (relayIndex < ConfigRelayCount)
 			{
 				uint8_t changedMask = 1 << relayIndex;
@@ -150,9 +150,9 @@ bool AckCommandHandler::handleCommand(SerialCommandManager* sender, const char* 
     }
 	else if (strcmp(params[0].key, SystemCpuUsage) == 0 && strcmp(params[0].value, AckSuccess) == 0)
 	{
-		if (paramCount >= 2)
+		uint8_t cpuUsage;
+		if (paramCount >= 2 && SystemFunctions::parseUnsigned<uint8_t>(params[1].value, cpuUsage))
 		{
-			uint8_t cpuUsage = static_cast<uint8_t>(strtoul(params[1].value, nullptr, 0));
 			if (_messageBus)
 				_messageBus->publish<CpuUsageUpdated>(cpuUsage);
 		}
@@ -163,9 +163,9 @@ bool AckCommandHandler::handleCommand(SerialCommandManager* sender, const char* 
 	}
 	else if (strcmp(params[0].key, SystemFreeMemory) == 0 && strcmp(params[0].value, AckSuccess) == 0)
 	{
-		if (paramCount >= 2)
+		uint16_t freeMemory;
+		if (paramCount >= 2 && SystemFunctions::parseUnsigned<uint16_t>(params[1].value, freeMemory))
 		{
-			uint16_t freeMemory = static_cast<uint16_t>(strtoul(params[1].value, nullptr, 0));
 			if (_messageBus)
 				_messageBus->publish<MemoryUsageUpdated>(freeMemory);
 		}

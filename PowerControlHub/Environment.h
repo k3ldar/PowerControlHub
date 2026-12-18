@@ -30,6 +30,9 @@ constexpr char condensationLow[] PROGMEM = "Low";
 constexpr char condensationWatch[] PROGMEM = "Watch";
 constexpr char condensationHigh[] PROGMEM = "High";
 
+constexpr double RelativeHumidityMinPercent = 0.1;
+constexpr double RelativeHumidityMaxPercent = 100.0;
+
 enum class CondensationRisk
 { 
     Low, 
@@ -45,6 +48,12 @@ public:
     {
         const double a = 17.62;
         const double b = 243.12; // °C
+
+        if (relativeHumidity < RelativeHumidityMinPercent)
+            relativeHumidity = RelativeHumidityMinPercent;
+        else if (relativeHumidity > RelativeHumidityMaxPercent)
+            relativeHumidity = RelativeHumidityMaxPercent;
+
         double gamma = (a * tempC) / (b + tempC) + log(relativeHumidity / 100.0);
         return (b * gamma) / (a - gamma);
     };

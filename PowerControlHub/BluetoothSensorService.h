@@ -44,6 +44,9 @@ public:
     explicit BluetoothSensorService(SensorCommandHandler* commandHandler);
     ~BluetoothSensorService() override;
 
+    BluetoothSensorService(const BluetoothSensorService&) = delete;
+    BluetoothSensorService& operator=(const BluetoothSensorService&) = delete;
+
     bool begin() override;
     const char* getServiceUUID() const override;
     const char* getServiceName() const override;

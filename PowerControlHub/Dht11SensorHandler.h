@@ -29,6 +29,9 @@
 
 constexpr uint64_t TempHumidityCheckMs = 2500;
 
+constexpr float HumidityMinPercent = 0.0f;
+constexpr float HumidityMaxPercent = 100.0f;
+
 /**
  * @brief Sensor handler for DHT11 monitoring.
  *
@@ -45,6 +48,7 @@ private:
 	float _temperatureOffset;
 	float _humidity;
 	float _celsius;
+	bool _readFailureReported;
 
 #if defined(MQTT_SUPPORT)
 	char _slugTemp[32];
@@ -197,23 +201,34 @@ protected:
 
 		if (result != Dht11Ok)
 		{
-			if (_warningManager && !_warningManager->isWarningActive(WarningType::TemperatureSensorFailure))
+			if (!_readFailureReported)
 			{
-				_warningManager->raiseWarning(WarningType::TemperatureSensorFailure);
+				_readFailureReported = true;
+
 				char buffer[48];
 				const char* errStr = (result == Dht11Checksum) ? "checksum failure" : "timeout";
 				snprintf(buffer, sizeof(buffer), "DHT11 read error: %s", errStr);
 				sendError(buffer, "DHT11 Error");
 			}
 
+			if (_warningManager && !_warningManager->isWarningActive(WarningType::TemperatureSensorFailure))
+				_warningManager->raiseWarning(WarningType::TemperatureSensorFailure);
+
 			return TempHumidityCheckMs;
 		}
+
+		_readFailureReported = false;
 
 		if (_warningManager && _warningManager->isWarningActive(WarningType::TemperatureSensorFailure))
 			_warningManager->clearWarning(WarningType::TemperatureSensorFailure);
 
 		_humidity = humidity + _humidityOffset;
 		_celsius  = temperature + _temperatureOffset;
+
+		if (_humidity < HumidityMinPercent)
+			_humidity = HumidityMinPercent;
+		else if (_humidity > HumidityMaxPercent)
+			_humidity = HumidityMaxPercent;
 
 		StringKeyValue params[2];
 		strncpy(params[0].key, ValueParamName, sizeof(params[0].key));
@@ -238,7 +253,7 @@ public:
 		WarningManager* warningManager, uint8_t sensorPin, float humidityOffset, float temperatureOffset, const char* name = "Dht11")
 		: BaseSensor(name), BroadcastLoggerSupport(broadcastManager), _sensorCommandHandler(sensorCommandHandler),
 		_warningManager(warningManager), _sensorPin(sensorPin), _humidityOffset(humidityOffset),
-		_temperatureOffset(temperatureOffset), _humidity(0.0f), _celsius(0.0f)
+		_temperatureOffset(temperatureOffset), _humidity(0.0f), _celsius(0.0f), _readFailureReported(false)
 	{
 #if defined(MQTT_SUPPORT)
 		snprintf(_slugTemp, sizeof(_slugTemp), "%s_temperature", _safeSlug);

@@ -18,6 +18,9 @@
 #include "DateTimeManager.h"
 
 constexpr uint64_t DefaultTimestamp = 1735689600UL;
+constexpr uint8_t DaysInMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+constexpr uint8_t FebruaryMonth = 2;
+constexpr uint8_t LeapFebruaryDays = 29;
 
 RtcDS1302Driver DateTimeManager::_rtcDriver;
 
@@ -89,10 +92,16 @@ bool DateTimeManager::setDateTimeISO(const char* isoDateTime)
     // Basic validation
     if (year < 2000 || year > 2099 || 
         month < 1 || month > 12 || 
-        day < 1 || day > 31 ||
+        day < 1 ||
         hour > 23 ||
         minute > 59 ||
         second > 59)
+    {
+        return false;
+    }
+
+    // Validate day against the length of the given month (leap-year aware)
+    if (day > daysInMonth(year, month))
     {
         return false;
     }
@@ -273,43 +282,35 @@ uint64_t DateTimeManager::dateTimeToUnix(uint16_t year, uint8_t month, uint8_t d
     uint8_t hour, uint8_t minute, uint8_t second)
 {
     // Simple Unix timestamp calculation (no timezone, no leap seconds)
-    // Days in each month (non-leap year)
-    const uint8_t daysInMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-    
     // Calculate days since epoch (Jan 1, 1970)
     uint64_t days = 0;
-    
+
     // Years
     for (uint16_t y = 1970; y < year; y++)
     {
         days += 365;
         // Add leap day if leap year
-        if ((y % 4 == 0 && y % 100 != 0) || (y % 400 == 0))
+        if (isLeapYear(y))
         {
             days++;
         }
     }
-    
+
     // Months
     for (uint8_t m = 1; m < month; m++)
     {
-        days += daysInMonth[m - 1];
-        // Add leap day for February in leap year
-        if (m == 2 && ((year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)))
-        {
-            days++;
-        }
+        days += daysInMonth(year, m);
     }
-    
+
     // Days
     days += day - 1;
-    
+
     // Convert to seconds and add time components
     uint64_t timestamp = days * 86400UL;  // 86400 seconds per day
     timestamp += hour * 3600UL;
     timestamp += minute * 60UL;
     timestamp += second;
-    
+
     return timestamp;
 }
 
@@ -324,48 +325,62 @@ void DateTimeManager::unixToDateTime(uint64_t unixTime, uint16_t& year, uint8_t&
     hour = unixTime % 24;
     uint64_t days = unixTime / 24;
     
-    // Calculate year
-    year = 1970;
-    while (true)
-    {
-        uint16_t daysInYear = 365;
-        if ((year % 4 == 0 && year % 100 != 0) || (year % 400 == 0))
-        {
-            daysInYear = 366;
-        }
-        
-        if (days < daysInYear)
-        {
-            break;
-        }
-        
-        days -= daysInYear;
-        year++;
-    }
-    
-    // Calculate month and day
-    const uint8_t daysInMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-    bool isLeapYear = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
-    
-    month = 1;
-    while (month <= 12)
-    {
-        uint8_t monthDays = daysInMonth[month - 1];
-        if (month == 2 && isLeapYear)
-        {
-            monthDays = 29;
-        }
-        
-        if (days < monthDays)
-        {
-            break;
-        }
-        
-        days -= monthDays;
-        month++;
-    }
-    
+	// Calculate year
+	year = 1970;
+	while (true)
+	{
+		uint16_t daysInYear = 365;
+		if (isLeapYear(year))
+		{
+			daysInYear = 366;
+		}
+
+		if (days < daysInYear)
+		{
+			break;
+		}
+
+		days -= daysInYear;
+		year++;
+	}
+
+	// Calculate month and day
+	month = 1;
+	while (month <= 12)
+	{
+		uint8_t monthDays = daysInMonth(year, month);
+
+		if (days < monthDays)
+		{
+			break;
+		}
+
+		days -= monthDays;
+		month++;
+	}
+
 	day = days + 1;
+}
+
+bool DateTimeManager::isLeapYear(uint16_t year)
+{
+	return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+}
+
+uint8_t DateTimeManager::daysInMonth(uint16_t year, uint8_t month)
+{
+	if (month < 1 || month > 12)
+	{
+		return 0;
+	}
+
+	uint8_t days = DaysInMonth[month - 1];
+	if (month == FebruaryMonth && isLeapYear(year))
+	{
+		days = LeapFebruaryDays;
+	}
+
+	return days;
 }
 
 bool DateTimeManager::isRtcAvailable()

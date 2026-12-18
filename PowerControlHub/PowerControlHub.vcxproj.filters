@@ -720,5 +720,8 @@
     <ClInclude Include="LocationConfig.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="ReedSensorHandler.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

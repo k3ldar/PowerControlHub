@@ -46,6 +46,8 @@ CommandResult ExternalSensorNetworkHandler::handleRequest(const char* method,
         // E0 — return all remote sensor config entries
         int written = snprintf(responseBuffer, bufferSize,
             "\"success\":true,\"count\":%u,\"sensors\":[", config->remoteSensors.count);
+        if (written < 0 || written >= static_cast<int>(bufferSize))
+            return CommandResult::error(static_cast<uint8_t>(ConfigResult::InvalidParameter));
 
         for (uint8_t i = 0; i < config->remoteSensors.count && i < ConfigMaxSensors; i++)
         {
@@ -201,8 +203,9 @@ CommandResult ExternalSensorNetworkHandler::handleRequest(const char* method,
         }
         else
         {
-            uint8_t idx = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-            if (idx >= ConfigMaxSensors || idx >= config->remoteSensors.count || params[0].value[0] == '\0')
+            uint8_t idx;
+            if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, idx) ||
+                idx >= ConfigMaxSensors || idx >= config->remoteSensors.count || params[0].value[0] == '\0')
             {
                 result = ConfigResult::InvalidParameter;
             }

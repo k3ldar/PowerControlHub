@@ -25,6 +25,12 @@
 #include "MQTTController.h"
 #endif
 
+constexpr size_t JsonStringEscapeExpansion = 6;
+constexpr size_t MqttBrokerJsonBufferSize = (ConfigMqttBrokerLength - 1) * JsonStringEscapeExpansion + 1;
+constexpr size_t MqttUsernameJsonBufferSize = (ConfigMqttUsernameLength - 1) * JsonStringEscapeExpansion + 1;
+constexpr size_t MqttDeviceIdJsonBufferSize = (ConfigMqttDeviceIdLength - 1) * JsonStringEscapeExpansion + 1;
+constexpr size_t MqttDiscoveryPrefixJsonBufferSize = (ConfigMqttDiscoveryPrefixLength - 1) * JsonStringEscapeExpansion + 1;
+
 MQTTNetworkHandler::MQTTNetworkHandler(MQTTController* mqttController)
 	: _mqttController(mqttController)
 {
@@ -68,28 +74,33 @@ void MQTTNetworkHandler::writeStatusJson(IWifiClient* client)
 		return;
 	}
 
+	char safeValue[MqttBrokerJsonBufferSize];
+
 	client->print("\"mqtt\":{");
 
 	client->print("\"enabled\":");
 	client->print(config->mqtt.enabled ? "true" : "false");
 	client->print(",");
 
+	SystemFunctions::sanitizeJsonString(config->mqtt.broker, safeValue, sizeof(safeValue));
 	client->print("\"broker\":\"");
-	client->print(config->mqtt.broker);
+	client->print(safeValue);
 	client->print("\",");
 
 	client->print("\"port\":");
 	client->print(config->mqtt.port);
 	client->print(",");
 
+	SystemFunctions::sanitizeJsonString(config->mqtt.username, safeValue, sizeof(safeValue));
 	client->print("\"username\":\"");
-	client->print(config->mqtt.username);
+	client->print(safeValue);
 	client->print("\",");
 
 	client->print("\"password\":\"***\",");
 
+	SystemFunctions::sanitizeJsonString(config->mqtt.deviceId, safeValue, sizeof(safeValue));
 	client->print("\"deviceId\":\"");
-	client->print(config->mqtt.deviceId);
+	client->print(safeValue);
 	client->print("\",");
 
 	client->print("\"useHomeAssistantDiscovery\":");
@@ -100,8 +111,9 @@ void MQTTNetworkHandler::writeStatusJson(IWifiClient* client)
 	client->print(config->mqtt.keepAliveInterval);
 	client->print(",");
 
+	SystemFunctions::sanitizeJsonString(config->mqtt.discoveryPrefix, safeValue, sizeof(safeValue));
 	client->print("\"discoveryPrefix\":\"");
-	client->print(config->mqtt.discoveryPrefix);
+	client->print(safeValue);
 	client->print("\"}");
 }
 
@@ -132,6 +144,16 @@ CommandResult MQTTNetworkHandler::handleRequest(const char* method,
 #if defined(MQTT_SUPPORT)
 	if (command[0] == '\0')
 	{
+		char safeBroker[MqttBrokerJsonBufferSize];
+		char safeUsername[MqttUsernameJsonBufferSize];
+		char safeDeviceId[MqttDeviceIdJsonBufferSize];
+		char safeDiscoveryPrefix[MqttDiscoveryPrefixJsonBufferSize];
+
+		SystemFunctions::sanitizeJsonString(config->mqtt.broker, safeBroker, sizeof(safeBroker));
+		SystemFunctions::sanitizeJsonString(config->mqtt.username, safeUsername, sizeof(safeUsername));
+		SystemFunctions::sanitizeJsonString(config->mqtt.deviceId, safeDeviceId, sizeof(safeDeviceId));
+		SystemFunctions::sanitizeJsonString(config->mqtt.discoveryPrefix, safeDiscoveryPrefix, sizeof(safeDiscoveryPrefix));
+
 		snprintf(responseBuffer, bufferSize,
 			"\"success\":true,"
 			"\"enabled\":%s,"
@@ -144,13 +166,13 @@ CommandResult MQTTNetworkHandler::handleRequest(const char* method,
 			"\"keepAliveInterval\":%u,"
 			"\"discoveryPrefix\":\"%s\"",
 			config->mqtt.enabled ? "true" : "false",
-			config->mqtt.broker,
+			safeBroker,
 			config->mqtt.port,
-			config->mqtt.username,
-			config->mqtt.deviceId,
+			safeUsername,
+			safeDeviceId,
 			config->mqtt.useHomeAssistantDiscovery ? "true" : "false",
 			config->mqtt.keepAliveInterval,
-			config->mqtt.discoveryPrefix);
+			safeDiscoveryPrefix);
 		return CommandResult::ok();
 	}
 
@@ -180,7 +202,9 @@ CommandResult MQTTNetworkHandler::handleRequest(const char* method,
 		}
 		else
 		{
-			writeSuccess(responseBuffer, bufferSize, command, config->mqtt.broker);
+			char safeBroker[MqttBrokerJsonBufferSize];
+			SystemFunctions::sanitizeJsonString(config->mqtt.broker, safeBroker, sizeof(safeBroker));
+			writeSuccess(responseBuffer, bufferSize, command, safeBroker);
 		}
 
 		return CommandResult::ok();
@@ -189,12 +213,17 @@ CommandResult MQTTNetworkHandler::handleRequest(const char* method,
 	{
 		if (v)
 		{
-			uint16_t port = static_cast<uint16_t>(strtoul(v, nullptr, 10));
+			uint16_t port = 0;
 
-			if (port > 0)
+			if (!SystemFunctions::parseUnsigned(v, port) || port == 0)
+			{
+				writeError(responseBuffer, bufferSize, "Invalid port");
+			}
+			else
+			{
 				config->mqtt.port = port;
-
-			writeSuccess(responseBuffer, bufferSize, command, nullptr);
+				writeSuccess(responseBuffer, bufferSize, command, nullptr);
+			}
 		}
 		else
 		{
@@ -215,7 +244,9 @@ CommandResult MQTTNetworkHandler::handleRequest(const char* method,
 		}
 		else
 		{
-			writeSuccess(responseBuffer, bufferSize, command, config->mqtt.username);
+			char safeUsername[MqttUsernameJsonBufferSize];
+			SystemFunctions::sanitizeJsonString(config->mqtt.username, safeUsername, sizeof(safeUsername));
+			writeSuccess(responseBuffer, bufferSize, command, safeUsername);
 		}
 
 		return CommandResult::ok();
@@ -245,7 +276,9 @@ CommandResult MQTTNetworkHandler::handleRequest(const char* method,
 		}
 		else
 		{
-			writeSuccess(responseBuffer, bufferSize, command, config->mqtt.deviceId);
+			char safeDeviceId[MqttDeviceIdJsonBufferSize];
+			SystemFunctions::sanitizeJsonString(config->mqtt.deviceId, safeDeviceId, sizeof(safeDeviceId));
+			writeSuccess(responseBuffer, bufferSize, command, safeDeviceId);
 		}
 
 		return CommandResult::ok();
@@ -270,12 +303,17 @@ CommandResult MQTTNetworkHandler::handleRequest(const char* method,
 	{
 		if (v)
 		{
-			uint16_t keepAlive = static_cast<uint16_t>(strtoul(v, nullptr, 10));
+			uint16_t keepAlive = 0;
 
-			if (keepAlive > 0)
+			if (!SystemFunctions::parseUnsigned(v, keepAlive) || keepAlive == 0)
+			{
+				writeError(responseBuffer, bufferSize, "Invalid keep-alive");
+			}
+			else
+			{
 				config->mqtt.keepAliveInterval = keepAlive;
-
-			writeSuccess(responseBuffer, bufferSize, command, nullptr);
+				writeSuccess(responseBuffer, bufferSize, command, nullptr);
+			}
 		}
 		else
 		{
@@ -308,7 +346,9 @@ CommandResult MQTTNetworkHandler::handleRequest(const char* method,
 		}
 		else
 		{
-			writeSuccess(responseBuffer, bufferSize, command, config->mqtt.discoveryPrefix);
+			char safeDiscoveryPrefix[MqttDiscoveryPrefixJsonBufferSize];
+			SystemFunctions::sanitizeJsonString(config->mqtt.discoveryPrefix, safeDiscoveryPrefix, sizeof(safeDiscoveryPrefix));
+			writeSuccess(responseBuffer, bufferSize, command, safeDiscoveryPrefix);
 		}
 
 		return CommandResult::ok();
