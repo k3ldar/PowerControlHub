@@ -21,7 +21,7 @@
 #include "ConfigManager.h"
 
 #if defined(WIFI_SUPPORT) && defined(ESP32)
-#include "mbedtls/md.h"
+#include <psa/crypto.h>
 #endif
 
 #if !defined(WIFI_SUPPORT)
@@ -63,38 +63,50 @@ bool SystemFunctions::ComputeHmacSha256(const char* key, const char* message, ch
     if (!key || !message || !outHex || outHexSize < 65)
         return false;
 
-    const mbedtls_md_info_t* md_info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+    static constexpr size_t HmacByteLen = PSA_HASH_LENGTH(PSA_ALG_SHA_256);
+    static constexpr size_t HmacHexLen = HmacByteLen * 2;
+    static constexpr psa_algorithm_t HmacAlg = PSA_ALG_HMAC(PSA_ALG_SHA_256);
 
-    if (!md_info)
+    const size_t keyLen = strlen(key);
+
+    // PSA does not accept zero-length HMAC keys
+    if (keyLen == 0)
         return false;
 
-    unsigned char hmac[32];
-    mbedtls_md_context_t ctx;
-    mbedtls_md_init(&ctx);
+    if (psa_crypto_init() != PSA_SUCCESS)
+        return false;
 
-    if (mbedtls_md_setup(&ctx, md_info, 1) != 0)
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_type(&attributes, PSA_KEY_TYPE_HMAC);
+    psa_set_key_bits(&attributes, keyLen * 8);
+    psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_SIGN_MESSAGE);
+    psa_set_key_algorithm(&attributes, HmacAlg);
+
+    psa_key_id_t keyId = PSA_KEY_ID_NULL;
+
+    if (psa_import_key(&attributes, reinterpret_cast<const uint8_t*>(key), keyLen, &keyId) != PSA_SUCCESS)
     {
-        mbedtls_md_free(&ctx);
+        psa_reset_key_attributes(&attributes);
         return false;
     }
 
-    if (mbedtls_md_hmac_starts(&ctx, reinterpret_cast<const unsigned char*>(key), strlen(key)) != 0 ||
-        mbedtls_md_hmac_update(&ctx, reinterpret_cast<const unsigned char*>(message), strlen(message)) != 0 ||
-        mbedtls_md_hmac_finish(&ctx, hmac) != 0)
-    {
-        mbedtls_md_free(&ctx);
-        return false;
-    }
+    psa_reset_key_attributes(&attributes);
 
-    mbedtls_md_free(&ctx);
+    uint8_t hmac[HmacByteLen];
+    size_t hmacLen = 0;
+    psa_status_t status = psa_mac_compute(keyId, HmacAlg, reinterpret_cast<const uint8_t*>(message), strlen(message), hmac, sizeof(hmac), &hmacLen);
+    psa_destroy_key(keyId);
+
+    if (status != PSA_SUCCESS || hmacLen != HmacByteLen)
+        return false;
 
     // Convert to lowercase hex
-    for (int i = 0; i < 32; ++i)
+    for (size_t i = 0; i < HmacByteLen; ++i)
     {
         snprintf(outHex + i * 2, outHexSize - i * 2, "%02x", hmac[i]);
     }
 
-    outHex[64] = '\0';
+    outHex[HmacHexLen] = '\0';
     return true;
 #else
     (void)key; (void)message; (void)outHex; (void)outHexSize;
