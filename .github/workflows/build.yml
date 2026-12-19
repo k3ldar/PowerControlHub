@@ -38,7 +38,7 @@ jobs:
     - name: Compile PowerControlHub firmware
       run: |
         arduino-cli compile \
-          --fqbn esp32:esp32:esp32s3:PartitionScheme=min_spiffs \
+          --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
           --output-dir PowerControlHub/Build \
           PowerControlHub
 
