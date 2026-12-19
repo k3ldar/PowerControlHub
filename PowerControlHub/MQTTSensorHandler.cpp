@@ -23,6 +23,8 @@
 #include "SystemDefinitions.h"
 #include "SystemFunctions.h"
 #include <SerialCommandManager.h>
+#include <ctype.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 
@@ -36,6 +38,29 @@ const char PROGMEM StateTopicFormat[] = "home/%s/sensor/%s/state";
 const char PROGMEM SetTopicFormat[] = "home/%s/sensor/%s/set";
 const char PROGMEM EntityTypeBinarySensor[] = "binary_sensor";
 const char PROGMEM EntityTypeSensor[] = "sensor";
+
+constexpr double MinimumLatitude = -90.0;
+constexpr double MaximumLatitude = 90.0;
+constexpr double MinimumLongitude = -180.0;
+constexpr double MaximumLongitude = 180.0;
+
+// Strictly parse a numeric token that must occupy the entire [start, end)
+// range. Returns false for empty tokens, surrounding whitespace, any
+// non-numeric trailing content, or a token that is not a well-formed number.
+static bool parseStrictDouble(const char* start, const char* end, double& value)
+{
+    if (start == nullptr || end == nullptr || start >= end)
+        return false;
+
+    if (isspace(static_cast<unsigned char>(*start)) ||
+        isspace(static_cast<unsigned char>(*(end - 1))))
+        return false;
+
+    char* parseEnd = nullptr;
+    value = strtod(start, &parseEnd);
+
+    return parseEnd == end;
+}
 
 MQTTSensorHandler::MQTTSensorHandler(MQTTController* mqttController, MessageBus* messageBus, SensorController* sensorController, SerialCommandManager* commandMgr)
     : MQTTHandler(mqttController, messageBus),
@@ -211,20 +236,64 @@ void MQTTSensorHandler::onMessage(const char* topic, const char* payload)
         if (strcmp(topic, expectedTopic) != 0)
             continue;
 
-        // Parse "lat=X;lon=Y" payload — order-independent
+        // Parse "lat=X;lon=Y" payload — order-independent, strict.
         double lat = 0.0, lon = 0.0;
         bool hasLat = false, hasLon = false;
         const char* p = payload;
 
         while (*p)
         {
-            if (strncmp(p, "lat=", 4) == 0) { lat = atof(p + 4); hasLat = true; }
-            else if (strncmp(p, "lon=", 4) == 0) { lon = atof(p + 4); hasLon = true; }
-            while (*p && *p != ';') p++;
-            if (*p == ';') p++;
+            const char* token = nullptr;
+            bool isLat = false;
+
+            if (strncmp(p, "lat=", 4) == 0)
+            {
+                token = p + 4;
+                isLat = true;
+            }
+            else if (strncmp(p, "lon=", 4) == 0)
+            {
+                token = p + 4;
+                isLat = false;
+            }
+            else
+            {
+                return; // unknown field — reject malformed payload
+            }
+
+            const char* end = strchr(token, ';');
+
+            if (end == nullptr)
+                end = token + strlen(token);
+
+            double value = 0.0;
+
+            if (!parseStrictDouble(token, end, value))
+                return;
+
+            if (isLat)
+            {
+                lat = value;
+                hasLat = true;
+            }
+            else
+            {
+                lon = value;
+                hasLon = true;
+            }
+
+            p = (*end == ';') ? end + 1 : end;
         }
 
         if (!hasLat || !hasLon)
+        {
+            return;
+        }
+
+        // Reject non-finite or out-of-range coordinates supplied by an
+        // untrusted publisher before formatting them into fixed-size buffers.
+        if (isnan(lat) || isinf(lat) || lat < MinimumLatitude || lat > MaximumLatitude ||
+            isnan(lon) || isinf(lon) || lon < MinimumLongitude || lon > MaximumLongitude)
         {
             return;
         }
@@ -233,11 +302,11 @@ void MQTTSensorHandler::onMessage(const char* topic, const char* payload)
         StringKeyValue params[2];
         strncpy(params[0].key, "lat", sizeof(params[0].key) - 1);
         params[0].key[sizeof(params[0].key) - 1] = '\0';
-        dtostrf(lat, 1, 6, params[0].value);
+        snprintf(params[0].value, sizeof(params[0].value), "%.6f", lat);
 
         strncpy(params[1].key, "lon", sizeof(params[1].key) - 1);
         params[1].key[sizeof(params[1].key) - 1] = '\0';
-        dtostrf(lon, 1, 6, params[1].value);
+        snprintf(params[1].value, sizeof(params[1].value), "%.6f", lon);
 
         static_cast<RemoteSensor*>(sensor)->handleRemoteCommand(params, 2);
 

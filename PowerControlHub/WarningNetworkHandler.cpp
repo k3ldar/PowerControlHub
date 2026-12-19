@@ -84,44 +84,65 @@ void WarningNetworkHandler::formatWifiStatusJson(IWifiClient* client)
 
 void WarningNetworkHandler::formatWarningsJsonList(char* buffer, size_t size)
 {
+	if (buffer == nullptr || size == 0)
+		return;
+
 	uint32_t activeWarnings = _warningManager->getActiveWarningsMask();
 
+	// Reserve two bytes for the closing ']' and the null terminator so the
+	// result is always a complete JSON value.
+	const size_t contentLimit = size >= 2 ? size - 2 : 0;
+
 	size_t pos = 0;
-	int written = snprintf(buffer + pos, (pos < size ? size - pos : 0), "\"success\":true,\"warnings\":[");
-	if (written < 0) return;
-	pos += (size_t)written;
+	int written = snprintf(buffer, size, "\"success\":true,\"warnings\":[");
+
+	if (written < 0 || static_cast<size_t>(written) > contentLimit)
+	{
+		// The mandatory prefix cannot fit while leaving room to close the
+		// array; emit an empty response rather than corrupt JSON.
+		buffer[0] = '\0';
+		return;
+	}
+
+	pos = static_cast<size_t>(written);
 	bool first = true;
 
 	for (uint8_t bit = 0; bit < 32; bit++)
 	{
-		if (activeWarnings & (1UL << bit))
+		if (!(activeWarnings & (1UL << bit)))
+			continue;
+
+		const char* warningStr = getWarningString(bit);
+
+		if (warningStr == nullptr || warningStr[0] == '\0')
+			continue;
+
+		// Remember the committed end so a partially written element can be
+		// rolled back, leaving only complete elements behind.
+		const size_t committed = pos;
+
+		if (!first)
 		{
-			const char* warningStr = getWarningString(bit);
+			if (pos >= contentLimit)
+				break;
 
-			if (warningStr != nullptr && warningStr[0] != '\0')
-			{
-				if (!first)
-				{
-					if (pos < size - 1) buffer[pos++] = ',';
-				}
-
-				first = false;
-
-				// append quoted string (warningStr may contain spaces)
-				written = snprintf(buffer + pos, (pos < size ? size - pos : 0), "\"%s\"", warningStr);
-
-				if (written < 0)
-					break;
-
-				pos += (size_t)written;
-
-				if (pos >= size)
-					break;
-			}
+			buffer[pos++] = ',';
 		}
+
+		// append quoted string (warningStr may contain spaces)
+		written = snprintf(buffer + pos, size - pos, "\"%s\"", warningStr);
+
+		if (written < 0 || static_cast<size_t>(written) > contentLimit - pos)
+		{
+			pos = committed;
+			break;
+		}
+
+		pos += static_cast<size_t>(written);
+		first = false;
 	}
 
-	if (pos < size - 2)
+	if (size >= 2)
 	{
 		buffer[pos++] = ']';
 		buffer[pos] = '\0';

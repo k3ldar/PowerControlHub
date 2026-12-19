@@ -124,9 +124,11 @@ constexpr uint8_t MqttPublishFlagDup = 0x08;
 constexpr uint8_t MqttSubscribeFlags = 0x02;  // QoS 1 for SUBSCRIBE
 constexpr uint8_t MqttUnsubscribeFlags = 0x02;  // QoS 1 for UNSUBSCRIBE
 
-// MQTT Remaining Length Encoding
+// MQTT Fixed Header and Remaining Length Encoding
+constexpr uint8_t MqttFixedHeaderSize = 1;
 constexpr uint8_t MqttLengthContinuationBit = 0x80;
 constexpr uint8_t MqttLengthValueMask = 0x7F;
+constexpr uint8_t MqttMaxRemainingLengthBytes = 4;
 
 // MQTT Packet Identifier
 constexpr uint16_t MqttPacketIdMin = 1;

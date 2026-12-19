@@ -23,6 +23,7 @@
 #include <NextionControl.h>
 #include "NextionIds.h"
 #include "Local.h"
+#include "SystemFunctions.h"
 
 #if defined(SCREEN_DEMO_SUPPORT)
 
@@ -56,8 +57,8 @@ public:
         {
             if (strcmp(params[i].key, "s") == 0)
             {
-                unsigned long secs = strtoul(params[i].value, nullptr, 10);
-                if (secs > 0 && secs <= 60)
+                uint8_t secs = 0;
+                if (SystemFunctions::parseUnsigned(params[i].value, secs) && secs > 0 && secs <= 60)
                 {
                     intervalMs = static_cast<uint16_t>(secs * 1000UL);
                 }

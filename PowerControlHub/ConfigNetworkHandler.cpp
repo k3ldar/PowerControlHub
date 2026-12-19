@@ -37,7 +37,8 @@ CommandResult ConfigNetworkHandler::handleRequest(const char* method,
 	size_t bufferSize)
 {
 	(void)method;
-	ConfigResult result;
+	ConfigResult result = ConfigResult::InvalidCommand;
+
 	if (SystemFunctions::commandMatches(command, ConfigSaveSettings))
 	{
 		result = _configController->save();
@@ -105,10 +106,17 @@ CommandResult ConfigNetworkHandler::handleRequest(const char* method,
 		// Expect "MAP <button>=<relay>" where button 0..3, relay 0..7 (or 255 to unmap)
 		if (paramCount >= 1)
 		{
-			uint8_t button = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-			uint8_t relay = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
-
-			result = _configController->mapHomeButton(button, relay);
+			uint8_t button;
+			uint8_t relay;
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, button) ||
+				!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, relay))
+			{
+				result = ConfigResult::InvalidParameter;
+			}
+			else
+			{
+				result = _configController->mapHomeButton(button, relay);
+			}
 		}
 		else
 		{
@@ -120,8 +128,12 @@ CommandResult ConfigNetworkHandler::handleRequest(const char* method,
 		// R6: <idx>=<shortName|longName>
 		if (paramCount >= 1)
 		{
-			uint8_t idx = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-			if (idx >= ConfigRelayCount)
+			uint8_t idx;
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, idx))
+			{
+				result = ConfigResult::InvalidParameter;
+			}
+			else if (idx >= ConfigRelayCount)
 			{
 				result = ConfigResult::InvalidRelay;
 			}
@@ -153,10 +165,14 @@ CommandResult ConfigNetworkHandler::handleRequest(const char* method,
 		// R7: <relay>=<color>
 		if (paramCount >= 1)
 		{
-			uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-			uint8_t color = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
-
-			if (relayIndex >= ConfigRelayCount)
+			uint8_t relayIndex;
+			uint8_t color;
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+				!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, color))
+			{
+				result = ConfigResult::InvalidParameter;
+			}
+			else if (relayIndex >= ConfigRelayCount)
 			{
 				result = ConfigResult::InvalidRelay;
 			}
@@ -340,11 +356,16 @@ CommandResult ConfigNetworkHandler::handleRequest(const char* method,
 
 		if (_wifiController)
 		{
-			state = static_cast<uint8_t>(_wifiController->getServer()->getConnectionState());
+			state = static_cast<uint8_t>(_wifiController->getConnectionState());
 		}
 
 		int len = snprintf(responseBuffer, bufferSize, "v=%d", state);
-		result = (len > 0 && len < static_cast<int>(bufferSize)) ? ConfigResult::Success : ConfigResult::InvalidParameter;
+		if (len > 0 && len < static_cast<int>(bufferSize))
+		{
+			return CommandResult::ok();
+		}
+
+		result = ConfigResult::InvalidParameter;
 	}
 	else if (SystemFunctions::commandMatches(command, ConfigWifiApIpAddress))
 	{
@@ -393,10 +414,12 @@ CommandResult ConfigNetworkHandler::handleRequest(const char* method,
 					config->auth.enabled ? "true" : "false",
 					config->auth.apiKey,
 					config->auth.hmacKey);
+				return CommandResult::ok();
 			}
 			else
 			{
 				formatJsonResponse(responseBuffer, bufferSize, false, "Config not available");
+				return CommandResult::error(InvalidConfiguration);
 			}
 		}
 		else
@@ -484,8 +507,12 @@ CommandResult ConfigNetworkHandler::handleRequest(const char* method,
 					config->nextion.txPin,
 					config->nextion.baudRate,
 					config->nextion.uartNum);
-			result = (len > 0 && len < static_cast<int>(bufferSize))
-				? ConfigResult::Success : ConfigResult::InvalidParameter;
+			if (len > 0 && len < static_cast<int>(bufferSize))
+			{
+				return CommandResult::ok();
+			}
+
+			result = ConfigResult::InvalidParameter;
 		}
 	}
 	else if (SystemFunctions::commandMatches(command, NextionEnabled))
@@ -852,7 +879,7 @@ CommandResult ConfigNetworkHandler::handleRequest(const char* method,
 			}
 
 			snprintf(responseBuffer + written, bufferSize - written, "]");
-			result = ConfigResult::Success;
+			return CommandResult::ok();
 		}
 	}
 	else if (SystemFunctions::commandMatches(command, ExternalSensorSetCore))
@@ -1011,8 +1038,9 @@ CommandResult ConfigNetworkHandler::handleRequest(const char* method,
 		}
 		else
 		{
-			uint8_t idx = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-			if (idx >= ConfigMaxSensors || idx >= config->remoteSensors.count || params[0].value[0] == '\0')
+			uint8_t idx;
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, idx) ||
+				idx >= ConfigMaxSensors || idx >= config->remoteSensors.count || params[0].value[0] == '\0')
 			{
 				result = ConfigResult::InvalidParameter;
 			}

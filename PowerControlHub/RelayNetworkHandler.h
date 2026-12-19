@@ -41,7 +41,7 @@ public:
 
     void formatWifiStatusJson(IWifiClient* client) override;
 
-    void formatStatusJson(char* buffer, size_t size);
+    bool formatStatusJson(char* buffer, size_t size);
 
     CommandResult handleRequest(const char* method,
         const char* command,

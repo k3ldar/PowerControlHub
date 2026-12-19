@@ -138,7 +138,7 @@ public:
     /**
      * @determines whether the device is currently advertising or not.
      */
-    bool isAdvertising();
+    bool isAdvertising() const;
 
 private:
     WarningManager* _warningManager;

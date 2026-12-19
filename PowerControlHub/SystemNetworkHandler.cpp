@@ -91,7 +91,7 @@ CommandResult SystemNetworkHandler::handleRequest(const char* method,
 				break;
 		}
 
-		if (pos < bufferSize)
+		if (pos + 1 < bufferSize)
 		{
 			responseBuffer[pos++] = ']';
 			responseBuffer[pos] = '\0';
@@ -297,7 +297,7 @@ CommandResult SystemNetworkHandler::handleRequest(const char* method,
 				break;
 		}
 
-		if (pos < bufferSize)
+		if (pos + 1 < bufferSize)
 		{
 			responseBuffer[pos++] = ']';
 			responseBuffer[pos] = '\0';

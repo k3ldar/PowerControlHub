@@ -39,28 +39,39 @@ CommandResult RelayNetworkHandler::handleRequest(const char* method,
 	if (SystemFunctions::commandMatches(command, RelayTurnAllOff))
 	{
 		_relayController->turnAllRelaysOff();
-		formatStatusJson(responseBuffer, bufferSize);
+		if (!formatStatusJson(responseBuffer, bufferSize))
+		{
+			return CommandResult::error(BufferOverflow);
+		}
 		return CommandResult::ok();
 	}
 	else if (SystemFunctions::commandMatches(command, RelayTurnAllOn))
 	{
 		_relayController->turnAllRelaysOn();
-		formatStatusJson(responseBuffer, bufferSize);
+		if (!formatStatusJson(responseBuffer, bufferSize))
+		{
+			return CommandResult::error(BufferOverflow);
+		}
 		return CommandResult::ok();
 	}
 	else if (SystemFunctions::commandMatches(command, RelayRetrieveStates))
 	{
-		formatStatusJson(responseBuffer, bufferSize);
+		if (!formatStatusJson(responseBuffer, bufferSize))
+		{
+			return CommandResult::error(BufferOverflow);
+		}
 		return CommandResult::ok();
 	}
 	else if (SystemFunctions::commandMatches(command, RelaySetState))
 	{
 		if (paramCount == 1)
 		{
-			uint8_t relayIndex = atoi(params[0].key);
-			uint8_t state = atoi(params[0].value);
+			uint8_t relayIndex = 0;
+			uint32_t state = 0;
 
-			if (relayIndex >= _relayController->getRelayCount())
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+				!SystemFunctions::parseUnsigned<uint32_t>(params[0].value, state) ||
+				relayIndex >= _relayController->getRelayCount())
 			{
 				return CommandResult::error(InvalidCommandParameters);
 			}
@@ -73,7 +84,10 @@ CommandResult RelayNetworkHandler::handleRequest(const char* method,
 				return CommandResult::error(InvalidCommandParameters);
 			}
 
-			formatStatusJson(responseBuffer, bufferSize);
+			if (!formatStatusJson(responseBuffer, bufferSize))
+			{
+				return CommandResult::error(BufferOverflow);
+			}
 			return CommandResult::ok();
 		}
 		else
@@ -85,14 +99,18 @@ CommandResult RelayNetworkHandler::handleRequest(const char* method,
 	{
 		if (paramCount == 1)
 		{
-			uint8_t relayIndex = atoi(params[0].key);
+			uint8_t relayIndex = 0;
 
-			if (relayIndex >= _relayController->getRelayCount())
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+				relayIndex >= _relayController->getRelayCount())
 			{
 				return CommandResult::error(InvalidCommandParameters);
 			}
 
-			formatStatusJson(responseBuffer, bufferSize);
+			if (!formatStatusJson(responseBuffer, bufferSize))
+			{
+				return CommandResult::error(BufferOverflow);
+			}
 			return CommandResult::ok();
 		}
 		else
@@ -102,16 +120,20 @@ CommandResult RelayNetworkHandler::handleRequest(const char* method,
 	}
 	else if (SystemFunctions::commandMatches(command, RelayGetAllConfig))
 	{
-		formatStatusJson(responseBuffer, bufferSize);
+		if (!formatStatusJson(responseBuffer, bufferSize))
+		{
+			return CommandResult::error(BufferOverflow);
+		}
 		return CommandResult::ok();
 	}
 	else if (SystemFunctions::commandMatches(command, RelayRename))
 	{
 		if (paramCount >= 1)
 		{
-			uint8_t idx = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
+			uint8_t idx = 0;
 
-			if (idx >= _relayController->getRelayCount())
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, idx) ||
+				idx >= _relayController->getRelayCount())
 			{
 				formatJsonResponse(responseBuffer, bufferSize, false, "Invalid relay index");
 				return CommandResult::error(InvalidCommandParameters);
@@ -142,9 +164,12 @@ CommandResult RelayNetworkHandler::handleRequest(const char* method,
 	{
 		if (paramCount >= 1)
 		{
-			uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-			uint8_t color = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
-			if (relayIndex >= _relayController->getRelayCount())
+			uint8_t relayIndex = 0;
+			uint8_t color = 0;
+
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+				!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, color) ||
+				relayIndex >= _relayController->getRelayCount())
 			{
 				formatJsonResponse(responseBuffer, bufferSize, false, "Invalid relay index");
 				return CommandResult::error(InvalidCommandParameters);
@@ -160,13 +185,18 @@ CommandResult RelayNetworkHandler::handleRequest(const char* method,
 	{
 		if (paramCount >= 1)
 		{
-			uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-			bool state = atoi(params[0].value) > 0;
-			if (relayIndex >= _relayController->getRelayCount())
+			uint8_t relayIndex = 0;
+			uint32_t stateValue = 0;
+
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+				!SystemFunctions::parseUnsigned<uint32_t>(params[0].value, stateValue) ||
+				relayIndex >= _relayController->getRelayCount())
 			{
 				formatJsonResponse(responseBuffer, bufferSize, false, "Invalid relay index");
 				return CommandResult::error(InvalidCommandParameters);
 			}
+
+			bool state = stateValue > 0;
 			_relayController->setRelayDefaultState(relayIndex, state);
 			formatJsonResponse(responseBuffer, bufferSize, true);
 			return CommandResult::ok();
@@ -179,10 +209,12 @@ CommandResult RelayNetworkHandler::handleRequest(const char* method,
 	{
 		if (paramCount >= 1)
 		{
-			uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-			uint8_t linkedIndex = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
+			uint8_t relayIndex = 0;
+			uint8_t linkedIndex = 0;
 
-			if (relayIndex >= _relayController->getRelayCount())
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+				!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, linkedIndex) ||
+				relayIndex >= _relayController->getRelayCount())
 			{
 				formatJsonResponse(responseBuffer, bufferSize, false, "Invalid relay index");
 				return CommandResult::error(InvalidCommandParameters);
@@ -213,10 +245,12 @@ CommandResult RelayNetworkHandler::handleRequest(const char* method,
 	{
 		if (paramCount >= 1)
 		{
-			uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-			uint8_t actionType = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
+			uint8_t relayIndex = 0;
+			uint8_t actionType = 0;
 
-			if (relayIndex >= _relayController->getRelayCount())
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+				!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, actionType) ||
+				relayIndex >= _relayController->getRelayCount())
 			{
 				formatJsonResponse(responseBuffer, bufferSize, false, "Invalid relay index");
 				return CommandResult::error(InvalidCommandParameters);
@@ -234,10 +268,12 @@ CommandResult RelayNetworkHandler::handleRequest(const char* method,
 	{
 		if (paramCount >= 1)
 		{
-			uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-			uint8_t pin = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
+			uint8_t relayIndex = 0;
+			uint8_t pin = 0;
 
-			if (relayIndex >= _relayController->getRelayCount())
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+				!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, pin) ||
+				relayIndex >= _relayController->getRelayCount())
 			{
 				formatJsonResponse(responseBuffer, bufferSize, false, "Invalid relay index");
 				return CommandResult::error(InvalidCommandParameters);
@@ -260,10 +296,10 @@ CommandResult RelayNetworkHandler::handleRequest(const char* method,
 	return CommandResult::error(InvalidCommandParameters);
 }
 
-void RelayNetworkHandler::formatStatusJson(char* buffer, size_t size)
+bool RelayNetworkHandler::formatStatusJson(char* buffer, size_t size)
 {
 	if (!buffer || size == 0)
-		return;
+		return false;
 
 	Config* config = ConfigManager::getConfigPtr();
 
@@ -271,8 +307,8 @@ void RelayNetworkHandler::formatStatusJson(char* buffer, size_t size)
 
 	if (written < 0 || written >= static_cast<int>(size))
 	{
-		buffer[size - 1] = '\0';
-		return;
+		formatJsonResponse(buffer, size, false, "Buffer overflow");
+		return false;
 	}
 
 	for (uint8_t i = 0; i < _relayController->getRelayCount(); i++)
@@ -303,7 +339,10 @@ void RelayNetworkHandler::formatStatusJson(char* buffer, size_t size)
 		}
 
 		if (n < 0 || written + n >= static_cast<int>(size))
-			break;
+		{
+			formatJsonResponse(buffer, size, false, "Buffer overflow");
+			return false;
+		}
 
 		written += n;
 	}
@@ -311,8 +350,8 @@ void RelayNetworkHandler::formatStatusJson(char* buffer, size_t size)
 	int n = snprintf(buffer + written, size - written, "]");
 	if (n < 0 || written + n >= static_cast<int>(size))
 	{
-		buffer[size - 1] = '\0';
-		return;
+		formatJsonResponse(buffer, size, false, "Buffer overflow");
+		return false;
 	}
 	written += n;
 
@@ -327,16 +366,16 @@ void RelayNetworkHandler::formatStatusJson(char* buffer, size_t size)
 
 		if (n < 0 || written + n >= static_cast<int>(size))
 		{
-			buffer[size - 1] = '\0';
-			return;
+			formatJsonResponse(buffer, size, false, "Buffer overflow");
+			return false;
 		}
 		written += n;
 
 		n = snprintf(buffer + written, size - written, ",\"lk\":[");
 		if (n < 0 || written + n >= static_cast<int>(size))
 		{
-			buffer[size - 1] = '\0';
-			return;
+			formatJsonResponse(buffer, size, false, "Buffer overflow");
+			return false;
 		}
 		written += n;
 
@@ -350,8 +389,8 @@ void RelayNetworkHandler::formatStatusJson(char* buffer, size_t size)
 
 			if (n < 0 || written + n >= static_cast<int>(size))
 			{
-				buffer[size - 1] = '\0';
-				return;
+				formatJsonResponse(buffer, size, false, "Buffer overflow");
+				return false;
 			}
 			written += n;
 		}
@@ -359,9 +398,12 @@ void RelayNetworkHandler::formatStatusJson(char* buffer, size_t size)
 		n = snprintf(buffer + written, size - written, "]");
 		if (n < 0 || written + n >= static_cast<int>(size))
 		{
-			buffer[size - 1] = '\0';
+			formatJsonResponse(buffer, size, false, "Buffer overflow");
+			return false;
 		}
 	}
+
+	return true;
 }
 
 void RelayNetworkHandler::formatWifiStatusJson(IWifiClient* client)

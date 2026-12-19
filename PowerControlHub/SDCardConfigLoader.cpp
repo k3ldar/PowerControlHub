@@ -24,6 +24,70 @@
 #include "SystemFunctions.h"
 #include <string.h>
 
+static constexpr const char SD_CONFIG_INVALID_PARAMETER[] = "Invalid parameter";
+
+namespace
+{
+    class ConfigFileWriter
+    {
+    public:
+        explicit ConfigFileWriter(FsFile* file)
+            : _file(file),
+              _failed(file == nullptr)
+        {
+        }
+
+        ConfigFileWriter* operator->()
+        {
+            return this;
+        }
+
+        template <typename T>
+        void print(const T& value)
+        {
+            if (_failed)
+            {
+                return;
+            }
+
+            _file->print(value);
+            _failed = _file->getWriteError();
+        }
+
+        template <typename T>
+        void println(const T& value)
+        {
+            if (_failed)
+            {
+                return;
+            }
+
+            _file->println(value);
+            _failed = _file->getWriteError();
+        }
+
+        void println()
+        {
+            if (_failed)
+            {
+                return;
+            }
+
+            _file->println();
+            _failed = _file->getWriteError();
+        }
+
+        bool hasError() const
+        {
+            return _failed;
+        }
+
+    private:
+        FsFile* _file;
+        bool _failed;
+    };
+}
+
 SdCardConfigLoader::SdCardConfigLoader(SerialCommandManager* computerSerial,
                                        ConfigController* configController,
                                        RelayController* relayController)
@@ -143,21 +207,38 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
     // consistent comparison (guards against prefix ambiguity e.g. R1 vs R10/R11).
 
     // ── Relay config commands (R6–R11) ───────────────────────────────────────
-    if (SystemFunctions::commandMatches(command, RelayRename) && paramCount >= 1)
+    if (SystemFunctions::commandMatches(command, RelayRename) && colonPos != nullptr)
     {
-        uint8_t idx = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-        int pipeIdx = SystemFunctions::indexOf(params[0].value, '|', 0);
+        char* paramStart = colonPos + 1;
+        char* equalPos = strchr(paramStart, '=');
+        if (equalPos == nullptr)
+        {
+            logError(SD_CONFIG_INVALID_PARAMETER, line);
+            return false;
+        }
+
+        *equalPos = '\0';
+
+        uint8_t idx;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(paramStart, idx))
+        {
+            logError(SD_CONFIG_INVALID_PARAMETER, line);
+            return false;
+        }
+
+        const char* relayName = equalPos + 1;
+        int pipeIdx = SystemFunctions::indexOf(relayName, '|', 0);
         char shortName[ConfigShortRelayNameLength] = "";
         char longName[ConfigLongRelayNameLength] = "";
 
         if (pipeIdx >= 0)
         {
-            SystemFunctions::substr(shortName, sizeof(shortName), params[0].value, 0, pipeIdx);
-            SystemFunctions::substr(longName, sizeof(longName), params[0].value, pipeIdx + 1);
+            SystemFunctions::substr(shortName, sizeof(shortName), relayName, 0, pipeIdx);
+            SystemFunctions::substr(longName, sizeof(longName), relayName, pipeIdx + 1);
         }
         else
         {
-            strncpy(shortName, params[0].value, sizeof(shortName) - 1);
+            strncpy(shortName, relayName, sizeof(shortName) - 1);
         }
 
         RelayResult rr = _relayController->renameRelay(idx, shortName, longName);
@@ -172,8 +253,14 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
     }
     else if (SystemFunctions::commandMatches(command, RelaySetButtonColor) && paramCount >= 1)
     {
-        uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-        uint8_t color = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
+        uint8_t relayIndex;
+        uint8_t color;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+            !SystemFunctions::parseUnsigned<uint8_t>(params[0].value, color))
+        {
+            logError(SD_CONFIG_INVALID_PARAMETER, line);
+            return false;
+        }
 
         RelayResult rr = _relayController->setButtonColor(relayIndex, color);
         if (rr != RelayResult::Success)
@@ -187,7 +274,13 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
     }
     else if (SystemFunctions::commandMatches(command, RelaySetDefaultState) && paramCount >= 1)
     {
-        uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
+        uint8_t relayIndex;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex))
+        {
+            logError(SD_CONFIG_INVALID_PARAMETER, line);
+            return false;
+        }
+
         bool state = SystemFunctions::parseBooleanValue(params[0].value);
 
         RelayResult rr = _relayController->setRelayDefaultState(relayIndex, state);
@@ -202,8 +295,14 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
     }
     else if (SystemFunctions::commandMatches(command, RelayLink) && paramCount >= 1)
     {
-        uint8_t relay1 = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-        uint8_t relay2 = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
+        uint8_t relay1;
+        uint8_t relay2;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relay1) ||
+            !SystemFunctions::parseUnsigned<uint8_t>(params[0].value, relay2))
+        {
+            logError(SD_CONFIG_INVALID_PARAMETER, line);
+            return false;
+        }
 
         RelayResult rr;
         if (relay2 == DefaultValue)
@@ -226,8 +325,14 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
     }
     else if (SystemFunctions::commandMatches(command, RelaySetActionType) && paramCount >= 1)
     {
-        uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-        uint8_t actionType = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
+        uint8_t relayIndex;
+        uint8_t actionType;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+            !SystemFunctions::parseUnsigned<uint8_t>(params[0].value, actionType))
+        {
+            logError(SD_CONFIG_INVALID_PARAMETER, line);
+            return false;
+        }
 
         RelayResult rr = _relayController->setRelayActionType(relayIndex, static_cast<RelayActionType>(actionType));
         if (rr != RelayResult::Success)
@@ -241,8 +346,14 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
     }
     else if (SystemFunctions::commandMatches(command, RelaySetPin) && paramCount >= 1)
     {
-        uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-        uint8_t pin = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
+        uint8_t relayIndex;
+        uint8_t pin;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+            !SystemFunctions::parseUnsigned<uint8_t>(params[0].value, pin))
+        {
+            logError(SD_CONFIG_INVALID_PARAMETER, line);
+            return false;
+        }
 
         RelayResult rr = _relayController->setRelayPin(relayIndex, pin);
         if (rr != RelayResult::Success)
@@ -258,35 +369,83 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
     // ── Device / network config commands (C-series) ──────────────────────────
     ConfigResult result = ConfigResult::InvalidCommand;
 
-    if (SystemFunctions::commandMatches(command, ConfigRename) && paramCount >= 1)
+    if (SystemFunctions::commandMatches(command, ConfigRename) && colonPos != nullptr && *(colonPos + 1) != '\0')
     {
-        result = _configController->rename(params[0].value);
+        result = _configController->rename(colonPos + 1);
     }
     else if (SystemFunctions::commandMatches(command, ConfigMapHomeButton) && paramCount >= 1)
     {
-        uint8_t button = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-        uint8_t relay  = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
-        result = _configController->mapHomeButton(button, relay);
+        uint8_t button;
+        uint8_t relay;
+        if (SystemFunctions::parseUnsigned<uint8_t>(params[0].key, button) &&
+            SystemFunctions::parseUnsigned<uint8_t>(params[0].value, relay))
+        {
+            result = _configController->mapHomeButton(button, relay);
+        }
+        else
+        {
+            result = ConfigResult::InvalidParameter;
+        }
     }
     else if (SystemFunctions::commandMatches(command, ConfigBoatType) && paramCount >= 1)
     {
-        result = _configController->setLocationType(static_cast<uint8_t>(atoi(params[0].value)));
+        uint8_t boatType = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, boatType))
+        {
+            result = ConfigResult::InvalidParameter;
+        }
+        else
+        {
+            result = _configController->setLocationType(boatType);
+        }
     }
     else if (SystemFunctions::commandMatches(command, ConfigSoundStartDelay) && paramCount >= 1)
     {
-        result = _configController->setsoundDelayStart(static_cast<uint16_t>(atoi(params[0].value)));
+        uint16_t delay = 0;
+        if (!SystemFunctions::parseUnsigned<uint16_t>(params[0].value, delay))
+        {
+            result = ConfigResult::InvalidParameter;
+        }
+        else
+        {
+            result = _configController->setsoundDelayStart(delay);
+        }
     }
     else if (SystemFunctions::commandMatches(command, ConfigBluetoothEnable) && paramCount >= 1)
     {
-        result = _configController->setBluetoothEnabled(atoi(params[0].value) != 0);
+        uint8_t enabled = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, enabled))
+        {
+            result = ConfigResult::InvalidParameter;
+        }
+        else
+        {
+            result = _configController->setBluetoothEnabled(enabled != 0);
+        }
     }
     else if (SystemFunctions::commandMatches(command, ConfigWifiEnable) && paramCount >= 1)
     {
-        result = _configController->setWifiEnabled(atoi(params[0].value) != 0);
+        uint8_t enabled = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, enabled))
+        {
+            result = ConfigResult::InvalidParameter;
+        }
+        else
+        {
+            result = _configController->setWifiEnabled(enabled != 0);
+        }
     }
     else if (SystemFunctions::commandMatches(command, ConfigWifiMode) && paramCount >= 1)
     {
-        result = _configController->setWifiAccessMode(static_cast<WifiMode>(atoi(params[0].value)));
+        uint8_t mode = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, mode))
+        {
+            result = ConfigResult::InvalidParameter;
+        }
+        else
+        {
+            result = _configController->setWifiAccessMode(static_cast<WifiMode>(mode));
+        }
     }
     else if (SystemFunctions::commandMatches(command, ConfigWifiSSID) && colonPos != nullptr)
     {
@@ -298,7 +457,15 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
     }
     else if (SystemFunctions::commandMatches(command, ConfigWifiPort) && paramCount >= 1)
     {
-        result = _configController->setWifiPort(static_cast<uint16_t>(atoi(params[0].value)));
+        uint16_t port = 0;
+        if (!SystemFunctions::parseUnsigned<uint16_t>(params[0].value, port))
+        {
+            result = ConfigResult::InvalidParameter;
+        }
+        else
+        {
+            result = _configController->setWifiPort(port);
+        }
     }
     else if (SystemFunctions::commandMatches(command, ConfigWifiApIpAddress) && colonPos != nullptr)
     {
@@ -306,7 +473,15 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
     }
     else if (SystemFunctions::commandMatches(command, ConfigTimeZoneOffset) && paramCount >= 1)
     {
-        result = _configController->setTimezoneOffset(static_cast<int8_t>(atoi(params[0].value)));
+        int8_t offset = 0;
+        if (!SystemFunctions::parseSigned<int8_t>(params[0].value, offset))
+        {
+            result = ConfigResult::InvalidParameter;
+        }
+        else
+        {
+            result = _configController->setTimezoneOffset(offset);
+        }
     }
     else if (SystemFunctions::commandMatches(command, ConfigMmsi) && colonPos != nullptr)
     {
@@ -327,15 +502,45 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
         for (uint8_t i = 0; i < paramCount; i++)
         {
             if (strcmp(params[i].key, "t") == 0)
-                type = static_cast<uint8_t>(atoi(params[i].value));
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, type))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
             else if (strcmp(params[i].key, "c") == 0)
-                colorSet = static_cast<uint8_t>(atoi(params[i].value));
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, colorSet))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
             else if (strcmp(params[i].key, "r") == 0)
-                r = static_cast<uint8_t>(atoi(params[i].value));
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, r))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
             else if (strcmp(params[i].key, "g") == 0)
-                g = static_cast<uint8_t>(atoi(params[i].value));
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, g))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
             else if (strcmp(params[i].key, "b") == 0)
-                b = static_cast<uint8_t>(atoi(params[i].value));
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, b))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
         }
 
         result = _configController->setLedColor(type, colorSet, r, g, b);
@@ -347,32 +552,70 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
         for (uint8_t i = 0; i < paramCount; i++)
         {
             if (strcmp(params[i].key, "t") == 0)
-                type = static_cast<uint8_t>(atoi(params[i].value));
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, type))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
             else if (strcmp(params[i].key, "b") == 0)
-                brightness = static_cast<uint8_t>(atoi(params[i].value));
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, brightness))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
         }
 
         result = _configController->setLedBrightness(type, brightness);
     }
     else if (SystemFunctions::commandMatches(command, ConfigLedAutoSwitch) && paramCount >= 1)
     {
-        result = _configController->setLedAutoSwitch(atoi(params[0].value) != 0);
+        uint8_t enabled = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, enabled))
+        {
+            result = ConfigResult::InvalidParameter;
+        }
+        else
+        {
+            result = _configController->setLedAutoSwitch(enabled != 0);
+        }
     }
     else if (SystemFunctions::commandMatches(command, ConfigLedEnable) && paramCount >= 3)
     {
-        bool gps = false, warning = false, system = false;
+        uint8_t gps = 0, warning = 0, system = 0;
 
         for (uint8_t i = 0; i < paramCount; i++)
         {
             if (strcmp(params[i].key, "g") == 0)
-                gps = (atoi(params[i].value) != 0);
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, gps))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
             else if (strcmp(params[i].key, "w") == 0)
-                warning = (atoi(params[i].value) != 0);
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, warning))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
             else if (strcmp(params[i].key, "s") == 0)
-                system = (atoi(params[i].value) != 0);
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, system))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
         }
 
-        result = _configController->setLedEnableStates(gps, warning, system);
+        result = _configController->setLedEnableStates(gps != 0, warning != 0, system != 0);
     }
     else if (SystemFunctions::commandMatches(command, ControlPanelTones) && paramCount >= 4)
     {
@@ -383,26 +626,72 @@ bool SdCardConfigLoader::applyConfigCommand(const char* line)
         for (uint8_t i = 0; i < paramCount; i++)
         {
             if (strcmp(params[i].key, "t") == 0)
-                type = static_cast<uint8_t>(atoi(params[i].value));
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, type))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
             else if (strcmp(params[i].key, "h") == 0)
-                toneHz = static_cast<uint16_t>(atoi(params[i].value));
+            {
+                if (!SystemFunctions::parseUnsigned<uint16_t>(params[i].value, toneHz))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
             else if (strcmp(params[i].key, "d") == 0)
-                durationMs = static_cast<uint16_t>(atoi(params[i].value));
+            {
+                if (!SystemFunctions::parseUnsigned<uint16_t>(params[i].value, durationMs))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
             else if (strcmp(params[i].key, "p") == 0)
-                preset = static_cast<uint8_t>(atoi(params[i].value));
+            {
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, preset))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
             else if (strcmp(params[i].key, "r") == 0)
-                repeatMs = strtoul(params[i].value, nullptr, 0);
+            {
+                if (!SystemFunctions::parseUnsigned<uint32_t>(params[i].value, repeatMs))
+                {
+                    logError(SD_CONFIG_INVALID_PARAMETER, line);
+                    return false;
+                }
+            }
         }
 
         result = _configController->setControlPanelTones(type, preset, toneHz, durationMs, repeatMs);
     }
     else if (SystemFunctions::commandMatches(command, ConfigSdCardSpeed) && paramCount >= 1)
     {
-        result = _configController->setSdCardInitializeSpeed(static_cast<uint8_t>(atoi(params[0].value)));
+        uint8_t speed = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, speed))
+        {
+            result = ConfigResult::InvalidParameter;
+        }
+        else
+        {
+            result = _configController->setSdCardInitializeSpeed(speed);
+        }
     }
     else if (SystemFunctions::commandMatches(command, ConfigLightSensorThreshold) && paramCount >= 1)
     {
-        result = _configController->setLightSensorThreshold(static_cast<uint16_t>(atoi(params[0].value)));
+        uint16_t threshold = 0;
+        if (!SystemFunctions::parseUnsigned<uint16_t>(params[0].value, threshold))
+        {
+            result = ConfigResult::InvalidParameter;
+        }
+        else
+        {
+            result = _configController->setLightSensorThreshold(threshold);
+        }
     }
     else
     {
@@ -558,29 +847,24 @@ bool SdCardConfigLoader::exportConfigToSd()
         return false;
     }
 
-    // Delete existing config file if present
-    if (sdDriver.fileExists(SD_CONFIG_FILENAME))
-    {
-        sdDriver.deleteFile(SD_CONFIG_FILENAME);
-    }
-
-    FsFile* configFile = sdDriver.openFile(MicroSdFileHandle::ConfigLoader,
-                                           SD_CONFIG_FILENAME, O_WRONLY | O_CREAT | O_TRUNC);
-    if (!configFile)
-    {
-        sdDriver.releaseExclusiveAccess();
-        logError("Failed to create config file");
-        return false;
-    }
-
     Config* config = _configController->getConfigPtr();
     if (!config)
     {
-        sdDriver.closeFile(MicroSdFileHandle::ConfigLoader);
         sdDriver.releaseExclusiveAccess();
         logError("Config not available");
         return false;
     }
+
+    FsFile* tempFile = sdDriver.openFile(MicroSdFileHandle::ConfigLoader,
+                                         SD_CONFIG_TEMP_FILENAME, O_WRONLY | O_CREAT | O_TRUNC);
+    if (!tempFile)
+    {
+        sdDriver.releaseExclusiveAccess();
+        logError("Failed to create temporary config file");
+        return false;
+    }
+
+    ConfigFileWriter configFile(tempFile);
 
     // Write header comment
     configFile->println("# PowerControlHub Configuration");
@@ -817,9 +1101,69 @@ bool SdCardConfigLoader::exportConfigToSd()
     configFile->print(";r=");
     configFile->println(config->sound.badRepeatMs);
 
-    sdDriver.closeFile(MicroSdFileHandle::ConfigLoader);
-    sdDriver.releaseExclusiveAccess();
+    bool syncOk = tempFile->sync();
+    bool writeOk = !configFile.hasError();
+    bool closeOk = sdDriver.closeFile(MicroSdFileHandle::ConfigLoader);
 
+    if (!writeOk || !syncOk || !closeOk)
+    {
+        sdDriver.deleteFile(SD_CONFIG_TEMP_FILENAME);
+        sdDriver.releaseExclusiveAccess();
+        logError("Failed to write config file to SD card");
+        return false;
+    }
+
+    if (!checkSdCard())
+    {
+        sdDriver.deleteFile(SD_CONFIG_TEMP_FILENAME);
+        sdDriver.releaseExclusiveAccess();
+        logError("SD card not present or not accessible");
+        return false;
+    }
+
+    bool hadExistingConfig = sdDriver.fileExists(SD_CONFIG_FILENAME);
+
+    if (hadExistingConfig)
+    {
+        if (sdDriver.fileExists(SD_CONFIG_BACKUP_FILENAME) &&
+            !sdDriver.deleteFile(SD_CONFIG_BACKUP_FILENAME))
+        {
+            sdDriver.deleteFile(SD_CONFIG_TEMP_FILENAME);
+            sdDriver.releaseExclusiveAccess();
+            logError("Failed to remove existing config backup");
+            return false;
+        }
+
+        if (!sdDriver.renameFile(SD_CONFIG_FILENAME, SD_CONFIG_BACKUP_FILENAME))
+        {
+            sdDriver.deleteFile(SD_CONFIG_TEMP_FILENAME);
+            sdDriver.releaseExclusiveAccess();
+            logError("Failed to back up existing config file");
+            return false;
+        }
+    }
+
+    if (!sdDriver.renameFile(SD_CONFIG_TEMP_FILENAME, SD_CONFIG_FILENAME))
+    {
+        if (hadExistingConfig && !sdDriver.renameFile(SD_CONFIG_BACKUP_FILENAME, SD_CONFIG_FILENAME))
+        {
+            logError("Failed to restore existing config file");
+        }
+
+        sdDriver.deleteFile(SD_CONFIG_TEMP_FILENAME);
+        sdDriver.releaseExclusiveAccess();
+        logError("Failed to replace config file");
+        return false;
+    }
+
+    if (hadExistingConfig && !sdDriver.deleteFile(SD_CONFIG_BACKUP_FILENAME))
+    {
+        sdDriver.releaseExclusiveAccess();
+        logError("Failed to remove config backup file");
+        return false;
+    }
+
+    sdDriver.releaseExclusiveAccess();
     logInfo("Config exported to SD card");
 
     return true;

@@ -566,7 +566,11 @@ bool MQTTClient::readPacket()
     if (_rxPacketLength == MqttRxLengthNotDecoded)
     {
         bool lengthDecoded = false;
-        while (_wifiClient->available() > 0 && _rxBufferPos < 5)
+        uint32_t remainingLength = 0;
+        uint8_t lengthBytes = 0;
+        const uint16_t maxHeaderSize = MqttFixedHeaderSize + MqttMaxRemainingLengthBytes;
+
+        while (_wifiClient->available() > 0 && _rxBufferPos < maxHeaderSize)
         {
             int byte = _wifiClient->read();
             if (byte < 0)
@@ -578,14 +582,7 @@ bool MQTTClient::readPacket()
             // Check if this is the last length byte (MSB clear)
             if ((byte & MqttLengthContinuationBit) == 0)
             {
-                uint8_t lengthBytes;
-                _rxPacketLength = decodeRemainingLength(_rxBuffer + 1, &lengthBytes);
-                if (_commandMgr != nullptr)
-                {
-                    char buf[48];
-                    snprintf(buf, sizeof(buf), "Rx type: 0x%02X remaining: %u", _rxBuffer[0], _rxPacketLength);
-                    _commandMgr->sendDebug(buf, F("MQTT Client"));
-                }
+                remainingLength = decodeRemainingLength(_rxBuffer + MqttFixedHeaderSize, &lengthBytes);
                 lengthDecoded = true;
                 break;
             }
@@ -593,12 +590,54 @@ bool MQTTClient::readPacket()
 
         if (!lengthDecoded)
         {
+            if (_rxBufferPos >= maxHeaderSize)
+            {
+                if (_commandMgr != nullptr)
+                {
+                    _commandMgr->sendError(F("Invalid remaining length encoding"), F("MQTT Client"));
+                }
+                raiseEvent(MqttEvent::InvalidPacket);
+                setError(MqttError::InvalidPacket);
+                disconnect();
+                _rxBufferPos = 0;
+                _rxPacketLength = MqttRxLengthNotDecoded;
+            }
             return false; // Need more data to finish reading length field
         }
+
+        uint32_t maxRemainingLength = static_cast<uint32_t>(MqttMaxPacketSize) - MqttFixedHeaderSize - lengthBytes;
+        if (remainingLength > maxRemainingLength)
+        {
+            if (_commandMgr != nullptr)
+            {
+                char buf[64];
+                snprintf(buf, sizeof(buf), "Rx packet too large: %" PRIu32, remainingLength);
+                _commandMgr->sendError(buf, F("MQTT Client"));
+            }
+            raiseEvent(MqttEvent::BufferOverflow);
+            setError(MqttError::BufferOverflow);
+            disconnect();
+            _rxBufferPos = 0;
+            _rxPacketLength = MqttRxLengthNotDecoded;
+            return false;
+        }
+
+        _rxPacketLength = static_cast<uint16_t>(remainingLength);
+
+        if (_commandMgr != nullptr)
+        {
+            char buf[48];
+            snprintf(buf, sizeof(buf), "Rx type: 0x%02X remaining: %u", _rxBuffer[0], _rxPacketLength);
+            _commandMgr->sendDebug(buf, F("MQTT Client"));
+        }
     }
-    
+
+    uint8_t lengthBytes = 0;
+    decodeRemainingLength(_rxBuffer + MqttFixedHeaderSize, &lengthBytes);
+    uint16_t totalLength = static_cast<uint16_t>(MqttFixedHeaderSize + lengthBytes + _rxPacketLength);
+
     // Read packet payload
-    while (_wifiClient->available() > 0 && _rxBufferPos < (_rxPacketLength + 2))
+    while (_wifiClient->available() > 0 && _rxBufferPos < totalLength)
     {
         int byte = _wifiClient->read();
         if (byte < 0)
@@ -607,17 +646,13 @@ bool MQTTClient::readPacket()
         }
         _rxBuffer[_rxBufferPos++] = (uint8_t)byte;
     }
-    
+
     // Check if full packet received
-    uint8_t lengthBytes;
-    decodeRemainingLength(_rxBuffer + 1, &lengthBytes);
-    uint16_t totalLength = 1 + lengthBytes + _rxPacketLength;
-    
     if (_rxBufferPos >= totalLength)
     {
         // Full packet received, process it
         uint8_t packetType = _rxBuffer[0] & 0xF0;
-        const uint8_t* payload = _rxBuffer + 1 + lengthBytes;
+        const uint8_t* payload = _rxBuffer + MqttFixedHeaderSize + lengthBytes;
         
         bool result = processPacket(packetType, payload, _rxPacketLength);
         

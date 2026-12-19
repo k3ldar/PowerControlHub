@@ -477,7 +477,8 @@ bool SystemFunctions::substr(char* dest, size_t destSize, const char* src, size_
         return false;
     }
 
-    size_t copyLen = (start + length > srcLen) ? (srcLen - start) : length;
+    size_t remaining = srcLen - start;
+    size_t copyLen = (length > remaining) ? remaining : length;
 
     if (copyLen >= destSize)
     {

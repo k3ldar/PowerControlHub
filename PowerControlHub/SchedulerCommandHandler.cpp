@@ -46,13 +46,13 @@ bool SchedulerCommandHandler::parseCompound(const char* value, uint8_t& type, ui
 
     char* token = strtok(buf, ",");
     if (!token) return false;
-    type = static_cast<uint8_t>(atoi(token));
+    if (!SystemFunctions::parseUnsigned<uint8_t>(token, type)) return false;
 
     for (uint8_t i = 0; i < ConfigSchedulerPayloadSize; ++i)
     {
         token = strtok(nullptr, ",");
         if (!token) return false;
-        payload[i] = static_cast<uint8_t>(atoi(token));
+        if (!SystemFunctions::parseUnsigned<uint8_t>(token, payload[i])) return false;
     }
 
     return true;
@@ -113,8 +113,9 @@ bool SchedulerCommandHandler::handleCommand(SerialCommandManager* sender, const 
             return true;
         }
 
-        uint8_t idx = static_cast<uint8_t>(atoi(params[0].value));
-        if (idx >= ConfigMaxScheduledEvents)
+        uint8_t idx = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, idx) ||
+            idx >= ConfigMaxScheduledEvents)
         {
             sendAckErr(sender, command, F("Index out of range"), &params[0]);
             return true;
@@ -158,12 +159,20 @@ bool SchedulerCommandHandler::handleCommand(SerialCommandManager* sender, const 
         {
             if (strcmp(params[i].key, "i") == 0)
             {
-                idx = static_cast<uint8_t>(atoi(params[i].value));
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, idx))
+                {
+                    sendAckErr(sender, command, F("Index out of range"), &params[i]);
+                    return true;
+                }
                 hasI = true;
             }
             else if (strcmp(params[i].key, "e") == 0)
             {
-                enabled = static_cast<uint8_t>(atoi(params[i].value));
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, enabled))
+                {
+                    sendAckErr(sender, command, F("Invalid enabled value (0 or 1)"), &params[i]);
+                    return true;
+                }
                 hasE = true;
             }
             else if (strcmp(params[i].key, "t") == 0)
@@ -183,6 +192,12 @@ bool SchedulerCommandHandler::handleCommand(SerialCommandManager* sender, const 
         if (!hasI || !hasE || !hasT || !hasC || !hasA)
         {
             sendAckErr(sender, command, F("Missing params"));
+            return true;
+        }
+
+        if (enabled > 1)
+        {
+            sendAckErr(sender, command, F("Invalid enabled value (0 or 1)"));
             return true;
         }
 
@@ -233,8 +248,9 @@ bool SchedulerCommandHandler::handleCommand(SerialCommandManager* sender, const 
             return true;
         }
 
-        uint8_t idx = static_cast<uint8_t>(atoi(params[0].value));
-        if (idx >= ConfigMaxScheduledEvents)
+        uint8_t idx = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, idx) ||
+            idx >= ConfigMaxScheduledEvents)
         {
             sendAckErr(sender, command, F("Index out of range"), &params[0]);
             return true;
@@ -263,12 +279,20 @@ bool SchedulerCommandHandler::handleCommand(SerialCommandManager* sender, const 
         {
             if (strcmp(params[i].key, "i") == 0)
             {
-                idx = static_cast<uint8_t>(atoi(params[i].value));
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, idx))
+                {
+                    sendAckErr(sender, command, F("Index out of range"), &params[i]);
+                    return true;
+                }
                 hasI = true;
             }
             else if (strcmp(params[i].key, "v") == 0)
             {
-                enabled = static_cast<uint8_t>(atoi(params[i].value));
+                if (!SystemFunctions::parseUnsigned<uint8_t>(params[i].value, enabled))
+                {
+                    sendAckErr(sender, command, F("Invalid enabled value (0 or 1)"), &params[i]);
+                    return true;
+                }
                 hasV = true;
             }
         }
@@ -313,8 +337,9 @@ bool SchedulerCommandHandler::handleCommand(SerialCommandManager* sender, const 
             return true;
         }
 
-        uint8_t idx = static_cast<uint8_t>(atoi(params[0].value));
-        if (idx >= ConfigMaxScheduledEvents)
+        uint8_t idx = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, idx) ||
+            idx >= ConfigMaxScheduledEvents)
         {
             sendAckErr(sender, command, F("Index out of range"), &params[0]);
             return true;

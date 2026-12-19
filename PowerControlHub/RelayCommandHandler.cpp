@@ -102,10 +102,12 @@ bool RelayCommandHandler::handleCommand(SerialCommandManager* sender, const char
     {
         if (paramCount == 1)
         {
-            uint8_t relayIndex = atoi(params[0].key);
-            uint8_t state = atoi(params[0].value);
+            uint8_t relayIndex = 0;
+            uint32_t state = 0;
 
-            if (relayIndex >= _relayController->getRelayCount())
+            if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+                !SystemFunctions::parseUnsigned<uint32_t>(params[0].value, state) ||
+                relayIndex >= _relayController->getRelayCount())
             {
                 sendAckErr(sender, command, F("Invalid relay index"));
                 return true;
@@ -144,9 +146,10 @@ bool RelayCommandHandler::handleCommand(SerialCommandManager* sender, const char
     {
         if (paramCount == 1)
         {
-            uint8_t relayIndex = atoi(params[0].key);
+            uint8_t relayIndex = 0;
 
-            if (relayIndex >= _relayController->getRelayCount())
+            if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+                relayIndex >= _relayController->getRelayCount())
             {
                 sendAckErr(sender, command, "Invalid relay index");
                 return true;
@@ -179,9 +182,10 @@ bool RelayCommandHandler::handleCommand(SerialCommandManager* sender, const char
     {
         if (paramCount >= 1)
         {
-            uint8_t idx = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
+            uint8_t idx = 0;
 
-            if (idx >= ConfigRelayCount)
+            if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, idx) ||
+                idx >= ConfigRelayCount)
             {
                 sendAckErr(sender, command, F("Invalid relay index"), &params[0]);
                 return true;
@@ -220,10 +224,12 @@ bool RelayCommandHandler::handleCommand(SerialCommandManager* sender, const char
     {
         if (paramCount >= 1)
         {
-            uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-            uint8_t color = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
+            uint8_t relayIndex = 0;
+            uint8_t color = 0;
 
-            if (relayIndex >= ConfigRelayCount)
+            if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+                !SystemFunctions::parseUnsigned<uint8_t>(params[0].value, color) ||
+                relayIndex >= ConfigRelayCount)
             {
                 sendAckErr(sender, command, F("Invalid relay index"), &params[0]);
                 return true;
@@ -251,9 +257,10 @@ bool RelayCommandHandler::handleCommand(SerialCommandManager* sender, const char
     {
         if (paramCount >= 1)
         {
-            uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
+            uint8_t relayIndex = 0;
 
-            if (relayIndex >= ConfigRelayCount)
+            if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+                relayIndex >= ConfigRelayCount)
             {
                 sendAckErr(sender, command, F("Invalid relay index"), &params[0]);
                 return true;
@@ -272,10 +279,12 @@ bool RelayCommandHandler::handleCommand(SerialCommandManager* sender, const char
     {
         if (paramCount >= 1)
         {
-            uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-            uint8_t linkedRelay = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
+            uint8_t relayIndex = 0;
+            uint8_t linkedRelay = 0;
 
-            if (relayIndex >= ConfigRelayCount)
+            if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+                !SystemFunctions::parseUnsigned<uint8_t>(params[0].value, linkedRelay) ||
+                relayIndex >= ConfigRelayCount)
             {
                 sendAckErr(sender, command, F("Invalid relay index"), &params[0]);
                 return true;
@@ -313,10 +322,12 @@ bool RelayCommandHandler::handleCommand(SerialCommandManager* sender, const char
     {
         if (paramCount >= 1)
         {
-            uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-            uint8_t actionType = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
+            uint8_t relayIndex = 0;
+            uint8_t actionType = 0;
 
-            if (relayIndex >= ConfigRelayCount)
+            if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+                !SystemFunctions::parseUnsigned<uint8_t>(params[0].value, actionType) ||
+                relayIndex >= ConfigRelayCount)
             {
                 sendAckErr(sender, command, F("Invalid relay index"), &params[0]);
                 return true;
@@ -341,10 +352,12 @@ bool RelayCommandHandler::handleCommand(SerialCommandManager* sender, const char
     {
         if (paramCount >= 1)
         {
-            uint8_t relayIndex = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-            uint8_t pin = static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0));
+            uint8_t relayIndex = 0;
+            uint8_t pin = 0;
 
-            if (relayIndex >= ConfigRelayCount)
+            if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, relayIndex) ||
+                !SystemFunctions::parseUnsigned<uint8_t>(params[0].value, pin) ||
+                relayIndex >= ConfigRelayCount)
             {
                 sendAckErr(sender, command, F("Invalid relay index"), &params[0]);
                 return true;

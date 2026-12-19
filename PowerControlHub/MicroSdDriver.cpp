@@ -257,13 +257,13 @@ bool MicroSdDriver::closeFile(MicroSdFileHandle handle)
         return false;
     }
 
-    fileInfo->file.close();
+    bool closed = fileInfo->file.close();
     fileInfo->isOpen = false;
     fileInfo->handle = MicroSdFileHandle::Invalid;
     memset(fileInfo->fileName, 0, sizeof(fileInfo->fileName));
     _openFileCount--;
 
-    return true;
+    return closed;
 }
 
 void MicroSdDriver::closeAllFiles()
@@ -317,6 +317,16 @@ bool MicroSdDriver::deleteFile(const char* fileName)
     }
 
     return _sd.remove(fileName);
+}
+
+bool MicroSdDriver::renameFile(const char* oldFileName, const char* newFileName)
+{
+    if (_initState != MicroSdInitState::Initialized || oldFileName == nullptr || newFileName == nullptr)
+    {
+        return false;
+    }
+
+    return _sd.rename(oldFileName, newFileName);
 }
 
 uint64_t MicroSdDriver::getFreeSpace(bool forceUpdate)

@@ -352,6 +352,8 @@ public:
      */
     bool deleteFile(const char* fileName);
 
+    bool renameFile(const char* oldFileName, const char* newFileName);
+
     /**
      * @brief Get total SD card size in bytes
      * @return Total card size

@@ -78,8 +78,9 @@ CommandResult SchedulerNetworkHandler::handleRequest(const char* method,
             return CommandResult::error(InvalidCommandParameters);
         }
 
-        uint8_t idx = static_cast<uint8_t>(atoi(params[0].value));
-        if (idx >= ConfigMaxScheduledEvents)
+        uint8_t idx = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, idx) ||
+            idx >= ConfigMaxScheduledEvents)
         {
             formatJsonResponse(responseBuffer, bufferSize, false, "Index out of range");
             return CommandResult::error(InvalidCommandParameters);

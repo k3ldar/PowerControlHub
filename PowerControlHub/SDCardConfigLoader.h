@@ -28,6 +28,8 @@
 #include "SdCardLogger.h"
 
 constexpr char SD_CONFIG_FILENAME[] = "config.txt";
+constexpr char SD_CONFIG_TEMP_FILENAME[] = "config.tmp";
+constexpr char SD_CONFIG_BACKUP_FILENAME[] = "config.bak";
 constexpr uint16_t SD_CONFIG_MAX_LINE_LENGTH = 128;
 
 /**

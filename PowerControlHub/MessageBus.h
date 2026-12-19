@@ -192,8 +192,12 @@ public:
     void publish(Args&&... args)
     {
         auto& vec = getVector<Event>();
-        for (auto& cb : vec)
+        size_t count = vec.size();
+        for (size_t i = 0; i < count; i++)
+        {
+            auto cb = vec[i];
             cb(std::forward<Args>(args)...);
+        }
     }
 
 };

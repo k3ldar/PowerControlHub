@@ -92,6 +92,7 @@ PageSettings::PageSettings(Stream* serialPort,
 void PageSettings::onEnterPage()
 {
     _currentSettingsIndex = SettingBoatName;
+    _externalData[0] = '\0';
     loadConfigPage();
 }
 
@@ -117,12 +118,14 @@ void PageSettings::handleTouch(uint8_t compId, uint8_t eventType)
         if (_currentSettingsIndex > SettingBoatName)
         {
             _currentSettingsIndex--;
+            _externalData[0] = '\0';
         }
         break;
     case ButtonNext:
         if (validateExternalData())
         {
             _currentSettingsIndex++;
+            _externalData[0] = '\0';
         }
         break;
 
@@ -286,7 +289,7 @@ bool PageSettings::validateExternalData()
 {
     if (strlen(_externalData) == 0)
     {
-        sendText(FPSTR("tError"), F("Can not be blank"));
+        sendText(FPSTR(SettingsError), F("Can not be blank"));
         return false;
     }
 
@@ -294,7 +297,7 @@ bool PageSettings::validateExternalData()
 
     if (!config)
     {
-        sendText(FPSTR("tError"), F("Configuration error"));
+        sendText(FPSTR(SettingsError), F("Configuration error"));
         return false;
 	}
 
@@ -320,13 +323,13 @@ bool PageSettings::validateExternalData()
         // MMSI number: must be exactly 9 digits
         if (strlen(_externalData) != 9)
         {
-            sendText(FPSTR("tError"), F("MMSI must be 9 digits"));
+            sendText(FPSTR(SettingsError), F("MMSI must be 9 digits"));
             return false;
         }
 
 		if (!SystemFunctions::isAllDigits(_externalData))
         {
-            sendText(FPSTR("tError"), F("MMSI must be numeric"));
+            sendText(FPSTR(SettingsError), F("MMSI must be numeric"));
             return false;
         }
 
@@ -339,7 +342,7 @@ bool PageSettings::validateExternalData()
     case SettingHomePortName:
         if (strlen(_externalData) > ConfigHomePortLength - 1)
         {
-            sendText(FPSTR("tError"), F("Home port name too long"));
+            sendText(FPSTR(SettingsError), F("Home port name too long"));
             return false;
         }
 
@@ -360,7 +363,7 @@ bool PageSettings::validateExternalData()
     {
         if (strlen(_externalData) > ConfigShortRelayNameLength - 1)
         {
-            sendText(FPSTR("tError"), F("Relay name too long"));
+            sendText(FPSTR(SettingsError), F("Relay name too long"));
             return false;
         }
 
@@ -390,7 +393,7 @@ bool PageSettings::validateExternalData()
     {
         if (strlen(_externalData) > ConfigLongRelayNameLength - 1)
         {
-            sendText(FPSTR("tError"), F("Relay name too long"));
+            sendText(FPSTR(SettingsError), F("Relay name too long"));
             return false;
         }
 
@@ -411,7 +414,7 @@ bool PageSettings::validateExternalData()
     }
 
     if (result)
-        sendText(FPSTR("tError"), F(""));
+        sendText(FPSTR(SettingsError), F(""));
 
     return result;
 }

@@ -397,6 +397,38 @@ bool OtaManager::isNewerVersion(const char* tag) const
     return bld > FirmwareBuild;
 }
 
+// Parses the next '.'-terminated decimal segment of a version tag, advancing
+// the pointer past the segment and its separator. Returns 0 for missing or
+// out-of-range components.
+static uint8_t parseVersionSegment(const char*& segment)
+{
+    static constexpr size_t MaxUint8Digits = 3;
+    char digits[MaxUint8Digits + 1];
+    const char* end = segment;
+
+    while (*end >= '0' && *end <= '9')
+        ++end;
+
+    const size_t count = static_cast<size_t>(end - segment);
+    uint8_t value = 0;
+
+    if (count > 0 && count <= MaxUint8Digits)
+    {
+        for (size_t i = 0; i < count; ++i)
+            digits[i] = segment[i];
+
+        digits[count] = '\0';
+        SystemFunctions::parseUnsigned(digits, value);
+    }
+
+    segment = end;
+
+    if (*segment == '.')
+        ++segment;
+
+    return value;
+}
+
 void OtaManager::parseVersionTag(const char* tag, uint8_t& major, uint8_t& minor,
                                   uint8_t& patch, uint8_t& build) const
 {
@@ -406,10 +438,10 @@ void OtaManager::parseVersionTag(const char* tag, uint8_t& major, uint8_t& minor
     if (*p == 'v' || *p == 'V')
         ++p;
 
-    major = static_cast<uint8_t>(strtoul(p, const_cast<char**>(&p), 10)); if (*p == '.') ++p;
-    minor = static_cast<uint8_t>(strtoul(p, const_cast<char**>(&p), 10)); if (*p == '.') ++p;
-    patch = static_cast<uint8_t>(strtoul(p, const_cast<char**>(&p), 10)); if (*p == '.') ++p;
-    build = static_cast<uint8_t>(strtoul(p, const_cast<char**>(&p), 10));
+    major = parseVersionSegment(p);
+    minor = parseVersionSegment(p);
+    patch = parseVersionSegment(p);
+    build = parseVersionSegment(p);
 }
 
 bool OtaManager::fetchChecksum(const char* tag, char* hashHexOut, size_t hashLen)

@@ -1,6 +1,6 @@
 # SmartFuseBox – Message Bus
 
-The `MessageBus` class provides a lightweight publish/subscribe event system used to decouple components within the firmware. Subscribers register a typed callback; publishers fire the event with matching arguments. No dynamic allocation occurs at publish time — all subscriber vectors are function-local statics.
+The `MessageBus` class provides a lightweight publish/subscribe event system used to decouple components within the firmware. Subscribers register a typed callback; publishers fire the event with matching arguments. Subscriber vectors are function-local statics. `publish()` snapshots the subscriber count and copies each callback before invoking it, so a callback that calls `subscribe()` for the same event cannot invalidate the iteration; newly subscribed callbacks are invoked on the next publish.
 
 ---
 

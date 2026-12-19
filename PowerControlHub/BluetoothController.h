@@ -54,6 +54,7 @@ public:
           _serviceCount(0),
           _systemService(nullptr),
           _sensorService(nullptr),
+		  _relayService(nullptr),
           _enabled(false)
     {
     }

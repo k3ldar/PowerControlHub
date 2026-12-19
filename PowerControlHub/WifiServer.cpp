@@ -423,9 +423,10 @@ void WifiServer::handleClientState(uint8_t index, uint64_t now)
 					{
 						clHeader += 15;
 						while (*clHeader == ' ') clHeader++;
-						int32_t cl = atoi(clHeader);
 
-						if (cl < 0 || static_cast<size_t>(cl) > MaximumRequestSize - headerEndIdx)
+						uint32_t cl = 0;
+						if (!SystemFunctions::parseUnsigned<uint32_t>(clHeader, cl) ||
+							cl > MaximumRequestSize - headerEndIdx)
 						{
 							sendDebug(F("Invalid Content-Length"), F("WifiServer"));
 							send400(*client.client, false);
@@ -741,13 +742,13 @@ void WifiServer::processClientRequest(uint8_t index)
 		{
 			bodyStart += 4;
 
-			int32_t contentLength = 0;
+			uint32_t contentLength = 0;
 			const char* clHeader = strstr(client.request, "Content-Length:");
 			if (clHeader)
 			{
 				clHeader += 15;
 				while (*clHeader == ' ') clHeader++;
-				contentLength = atoi(clHeader);
+				SystemFunctions::parseUnsigned<uint32_t>(clHeader, contentLength);
 			}
 
 			// Clamp to what is actually in the buffer, then null-terminate so

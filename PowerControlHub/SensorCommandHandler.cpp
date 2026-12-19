@@ -419,7 +419,13 @@ bool SensorCommandHandler::handleCommand(SerialCommandManager* sender, const cha
     else if (SystemFunctions::commandMatches(command, SensorSpeed))
     {
         sendDebugMessage(F("Sensor Speed"), F("SensorCommandHandler"));
-        setSpeed(static_cast<uint8_t>(strtoul(params[0].value, nullptr, 0)));
+        uint8_t speed = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, speed))
+        {
+            sendErrorMessage(F("Invalid sensor speed"), "SensorCommandHandler");
+            return false;
+        }
+        setSpeed(speed);
     }
     else if (SystemFunctions::commandMatches(command, SensorCompassTemp))
     {
@@ -429,22 +435,46 @@ bool SensorCommandHandler::handleCommand(SerialCommandManager* sender, const cha
     else if (SystemFunctions::commandMatches(command, SensorWaterLevel))
     {
         sendDebugMessage(F("Sensor Water Level"), F("SensorCommandHandler"));
-        setWaterLevel(static_cast<uint16_t>(strtoul(params[0].value, nullptr, 0)));
+        uint16_t level = 0;
+        if (!SystemFunctions::parseUnsigned<uint16_t>(params[0].value, level))
+        {
+            sendErrorMessage(F("Invalid sensor water level"), "SensorCommandHandler");
+            return false;
+        }
+        setWaterLevel(level);
     }
     else if (SystemFunctions::commandMatches(command, SensorWaterPumpActive))
     {
         sendDebugMessage(F("Sensor Water Pump Active"), F("SensorCommandHandler"));
-        setWaterPumpActive(strtoul(params[0].value, nullptr, 0) > 0);
+        uint8_t active = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, active))
+        {
+            sendErrorMessage(F("Invalid sensor water pump state"), "SensorCommandHandler");
+            return false;
+        }
+        setWaterPumpActive(active > 0);
     }
     else if (SystemFunctions::commandMatches(command, SensorHornActive))
     {
         sendDebugMessage(F("Sensor Horn Active"), F("SensorCommandHandler"));
-        setHornActive(strtoul(params[0].value, nullptr, 0) > 0);
+        uint8_t active = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, active))
+        {
+            sendErrorMessage(F("Invalid sensor horn state"), "SensorCommandHandler");
+            return false;
+        }
+        setHornActive(active > 0);
     }
     else if (SystemFunctions::commandMatches(command, SensorLightSensor))
     {
         sendDebugMessage(F("Sensor Day Time"), F("SensorCommandHandler"));
-        setDaytime(strtoul(params[0].value, nullptr, 0) > 0);
+        uint8_t daytime = 0;
+        if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].value, daytime))
+        {
+            sendErrorMessage(F("Invalid sensor day time"), "SensorCommandHandler");
+            return false;
+        }
+        setDaytime(daytime > 0);
     }
     // Add GPS command handlers
     else if (SystemFunctions::commandMatches(command, SensorGpsLatLong))
@@ -504,7 +534,13 @@ bool SensorCommandHandler::handleCommand(SerialCommandManager* sender, const cha
     else if (SystemFunctions::commandMatches(command, SensorGpsSatellites))
     {
         sendDebugMessage(F("GPS Satellites"), F("SensorCommandHandler"));
-        setGpsSatellites(strtoul(params[0].value, nullptr, 0));
+        uint32_t satellites = 0;
+        if (!SystemFunctions::parseUnsigned<uint32_t>(params[0].value, satellites))
+        {
+            sendErrorMessage(F("Invalid sensor satellite count"), "SensorCommandHandler");
+            return false;
+        }
+        setGpsSatellites(satellites);
     }
 	else if (SystemFunctions::commandMatches(command, SensorGpsDistance))
 	{

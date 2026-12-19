@@ -98,7 +98,7 @@ bool BluetoothRelayService::begin()
 
     // Initialize states
     {
-        uint8_t buf[8] = {};
+        uint8_t buf[ConfigRelayCount] = {};
         loadStates(buf);
         _statesChar->writeValue(buf, _relayCount);
     }
@@ -149,12 +149,12 @@ void BluetoothRelayService::loadStates(uint8_t* buffer)
 
 void BluetoothRelayService::notifyAll()
 {
-    if (!_statesChar)
+    if (!_statesChar || _relayCount == 0 || _relayCount > ConfigRelayCount)
     {
         return;
     }
 
-    uint8_t buf[8] = {};
+    uint8_t buf[ConfigRelayCount] = {};
     loadStates(buf);
     _statesChar->writeValue(buf, _relayCount);
 }

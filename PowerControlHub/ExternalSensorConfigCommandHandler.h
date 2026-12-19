@@ -270,9 +270,9 @@ public:
                 return true;
             }
 
-            uint8_t idx = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-
-            if (idx >= ConfigMaxSensors || idx >= config->remoteSensors.count)
+            uint8_t idx = 0;
+            if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, idx) ||
+                idx >= ConfigMaxSensors || idx >= config->remoteSensors.count)
             {
                 sendAckErr(sender, command, F("Invalid sensor index"));
                 return true;

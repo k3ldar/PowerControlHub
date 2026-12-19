@@ -152,13 +152,21 @@ bool WarningCommandHandler::convertWarningTypeFromString(const char* str, Warnin
     // Parse the string based on format
     if (SystemFunctions::startsWith(str, "0x") || SystemFunctions::startsWith(str, "0X"))
     {
-        // Parse hexadecimal (skip the "0x" prefix)
-        warningTypeInt = strtoul(str + 2, nullptr, 16);
+        // Parse hexadecimal (parseUnsigned detects the "0x" prefix)
+        if (!SystemFunctions::parseUnsigned<uint32_t>(str, warningTypeInt))
+        {
+            sendDebugMessage(F("Invalid warning type format"), F("WarningCommandHandler"));
+            return false;
+        }
     }
     else if (SystemFunctions::isAllDigits(str))
     {
         // Parse decimal
-        warningTypeInt = static_cast<uint32_t>(strtoul(str, nullptr, 0));
+        if (!SystemFunctions::parseUnsigned<uint32_t>(str, warningTypeInt))
+        {
+            sendDebugMessage(F("Invalid warning type format"), F("WarningCommandHandler"));
+            return false;
+        }
     }
     else
     {

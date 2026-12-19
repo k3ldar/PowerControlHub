@@ -144,8 +144,9 @@ CommandResult SensorConfigNetworkHandler::handleRequest(const char* method,
 		}
 		else
 		{
-			uint8_t idx = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
-			if (idx >= ConfigMaxSensors || idx >= config->sensors.count || params[0].value[0] == '\0')
+			uint8_t idx = 0;
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, idx) ||
+				idx >= ConfigMaxSensors || idx >= config->sensors.count || params[0].value[0] == '\0')
 			{
 				result = ConfigResult::InvalidParameter;
 			}
@@ -206,10 +207,11 @@ CommandResult SensorConfigNetworkHandler::handleRequest(const char* method,
 		}
 		else
 		{
-			uint8_t idx = static_cast<uint8_t>(strtoul(params[0].key, nullptr, 0));
+			uint8_t idx = 0;
 			bool enabled = SystemFunctions::parseBooleanValue(params[0].value);
 
-			if (idx >= ConfigMaxSensors || idx >= config->sensors.count)
+			if (!SystemFunctions::parseUnsigned<uint8_t>(params[0].key, idx) ||
+				idx >= ConfigMaxSensors || idx >= config->sensors.count)
 			{
 				result = ConfigResult::InvalidParameter;
 			}

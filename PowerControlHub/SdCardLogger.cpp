@@ -412,7 +412,10 @@ void SdCardLogger::flush()
     // Write all buffered records (blocking)
     while (!isBufferEmpty())
     {
-        writeRecordsToCard(SD_MAX_WRITES_PER_LOOP);
+        if (!writeRecordsToCard(SD_MAX_WRITES_PER_LOOP))
+        {
+            break;
+        }
     }
 
     closeCurrentFile();

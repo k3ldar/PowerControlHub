@@ -145,6 +145,8 @@ void BluetoothManager::loop()
 
         if (_deviceConnected)
         {
+            // The BLE stack stops advertising once a client connects
+            _isAdvertising = false;
             sendDebug(F("Client connected"), F("BluetoothManager"));
         }
         else
@@ -152,6 +154,7 @@ void BluetoothManager::loop()
             sendDebug(F("Client disconnected"), F("BluetoothManager"));
 
             // Restart advertising after disconnect
+            _isAdvertising = false;
             startAdvertising();
         }
     }
@@ -224,7 +227,7 @@ void BluetoothManager::stopAdvertising()
     sendDebug(F("Advertising stopped"), F("BluetoothManager"));
 }
 
-bool BluetoothManager::isAdvertising()
+bool BluetoothManager::isAdvertising() const
 {
 	return _isAdvertising;
 }
