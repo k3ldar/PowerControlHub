@@ -22,7 +22,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <Update.h>
-#include <mbedtls/sha256.h>
+#include <psa/crypto.h>
 
 #include "SystemFunctions.h"
 #include "ConfigManager.h"
@@ -31,6 +31,7 @@
 
 // Buffer sizes — kept small to avoid large stack allocations.
 static constexpr size_t OtaHashHexLen = 64;   // SHA-256 hex string
+static constexpr size_t OtaHashByteLen = PSA_HASH_LENGTH(PSA_ALG_SHA_256);  // SHA-256 digest size
 static constexpr size_t OtaDownloadBufSize = 512;  // streaming chunk size
 static constexpr int OtaHttpTimeout = 15000; // ms
 constexpr uint8_t MaxVersionSize = 18;
@@ -726,9 +727,25 @@ bool OtaManager::downloadAndApply(const char* tag, const char* expectedHash)
         return false;
     }
 
-    mbedtls_sha256_context sha;
-    mbedtls_sha256_init(&sha);
-    mbedtls_sha256_starts(&sha, 0);  // 0 = SHA-256
+    if (psa_crypto_init() != PSA_SUCCESS)
+    {
+        if (_broadcaster)
+            _broadcaster->sendError("OTA: PSA crypto init failed", "OTA");
+        Update.abort();
+        http.end();
+        return false;
+    }
+
+    psa_hash_operation_t sha = PSA_HASH_OPERATION_INIT;
+
+    if (psa_hash_setup(&sha, PSA_ALG_SHA_256) != PSA_SUCCESS)
+    {
+        if (_broadcaster)
+            _broadcaster->sendError("OTA: SHA-256 setup failed", "OTA");
+        Update.abort();
+        http.end();
+        return false;
+    }
 
     // Read directly from secureClient — it IS the transport after http.GET(),
     // so no getStreamPtr() / WiFiClient* needed.
@@ -753,14 +770,22 @@ bool OtaManager::downloadAndApply(const char* tag, const char* expectedHash)
         if (got == 0)
             continue;
 
-        mbedtls_sha256_update(&sha, buf, got);
+        if (psa_hash_update(&sha, buf, got) != PSA_SUCCESS)
+        {
+            if (_broadcaster)
+                _broadcaster->sendError("OTA: SHA-256 update failed", "OTA");
+            Update.abort();
+            psa_hash_abort(&sha);
+            http.end();
+            return false;
+        }
 
         if (Update.write(buf, got) != got)
         {
             if (_broadcaster)
                 _broadcaster->sendError("OTA: flash write error", "OTA");
             Update.abort();
-            mbedtls_sha256_free(&sha);
+            psa_hash_abort(&sha);
             http.end();
             return false;
         }
@@ -783,15 +808,24 @@ bool OtaManager::downloadAndApply(const char* tag, const char* expectedHash)
 
     http.end();
 
-    uint8_t hashBytes[32];
-    mbedtls_sha256_finish(&sha, hashBytes);
-    mbedtls_sha256_free(&sha);
-
     if (remaining != 0)
     {
         if (_broadcaster)
             _broadcaster->sendError("OTA: download timed out or incomplete", "OTA");
         Update.abort();
+        psa_hash_abort(&sha);
+        return false;
+    }
+
+    uint8_t hashBytes[OtaHashByteLen];
+    size_t hashLen = 0;
+
+    if (psa_hash_finish(&sha, hashBytes, sizeof(hashBytes), &hashLen) != PSA_SUCCESS || hashLen != OtaHashByteLen)
+    {
+        if (_broadcaster)
+            _broadcaster->sendError("OTA: SHA-256 finish failed", "OTA");
+        Update.abort();
+        psa_hash_abort(&sha);
         return false;
     }
 
@@ -801,7 +835,7 @@ bool OtaManager::downloadAndApply(const char* tag, const char* expectedHash)
     // Convert computed hash to lowercase hex for comparison.
     char computed[OtaHashHexLen + 1] = {};
 
-    for (int i = 0; i < 32; ++i)
+    for (size_t i = 0; i < OtaHashByteLen; ++i)
         snprintf(computed + i * 2, 3, "%02x", hashBytes[i]);
 
     // Case-insensitive comparison (checksum file may use uppercase).
