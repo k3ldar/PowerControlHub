@@ -304,6 +304,8 @@ Exactly one board define must be active. Remove the trailing underscore to activ
 | `LED_MANAGER` | Inactive | — | Arduino R4 WiFi LED matrix (experimental) |
 | `CARD_CONFIG_LOADER` | Inactive | — | Load config overrides from SD `config.txt` at boot |
 
+GitHub firmware builds use the ESP32 `no_fs` partition scheme: two 2 MB OTA application slots and no internal filesystem. Firmware storage uses the SD card, so this preserves OTA updates while giving each app slot enough room for the firmware.
+
 ### Relay Count
 
 ```cpp

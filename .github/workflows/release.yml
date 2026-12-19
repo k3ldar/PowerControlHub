@@ -48,7 +48,7 @@ jobs:
       - name: Compile ESP32 firmware
         run: |
           arduino-cli compile \
-            --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
+            --fqbn esp32:esp32:esp32:PartitionScheme=no_fs \
             --output-dir PowerControlHub/build/esp32 \
             PowerControlHub
 
@@ -109,7 +109,7 @@ jobs:
       - name: Compile ESP32-S3 firmware
         run: |
           arduino-cli compile \
-            --fqbn esp32:esp32:esp32s3:PartitionScheme=min_spiffs \
+            --fqbn esp32:esp32:esp32s3:PartitionScheme=no_fs \
             --output-dir PowerControlHub/build/esp32s3 \
             PowerControlHub
 
